@@ -1,0 +1,271 @@
+{
+  "query_location": {
+    "lat": 30.005,
+    "lon": 31.465,
+    "crs_projected": "EPSG:32636"
+  },
+  "pvgis_v5_3": {
+    "database": "PVGIS-SARAH3",
+    "tilt_26_az_0": {
+      "E_d": 5.14,
+      "E_m": 156.4,
+      "E_y": 1876.77,
+      "H(i)_d": 6.72,
+      "H(i)_m": 204.46,
+      "H(i)_y": 2453.46,
+      "SD_m": 1.67,
+      "SD_y": 20.07,
+      "l_aoi": -2.49,
+      "l_spec": "0.04",
+      "l_tg": -8.82,
+      "l_total": -23.51
+    },
+    "optimal": {
+      "slope_deg": 28,
+      "azimuth_deg": 2,
+      "totals": {
+        "E_d": 5.15,
+        "E_m": 156.54,
+        "E_y": 1878.49,
+        "H(i)_d": 6.73,
+        "H(i)_m": 204.59,
+        "H(i)_y": 2455.13,
+        "SD_m": 1.69,
+        "SD_y": 20.28,
+        "l_aoi": -2.48,
+        "l_spec": "0.05",
+        "l_tg": -8.81,
+        "l_total": -23.49
+      }
+    },
+    "horizontal_0deg_ghi": {
+      "E_d": 4.65,
+      "E_m": 141.51,
+      "E_y": 1698.12,
+      "H(i)_d": 6.11,
+      "H(i)_m": 185.86,
+      "H(i)_y": 2230.36,
+      "SD_m": 1.3,
+      "SD_y": 15.58,
+      "l_aoi": -2.93,
+      "l_spec": "-0.08",
+      "l_tg": -8.72,
+      "l_total": -23.86
+    }
+  },
+  "nasa_power": {
+    "climatology_2001_2025": {
+      "ALLSKY_SFC_SW_DWN": {
+        "JAN": 3.4531,
+        "FEB": 4.2442,
+        "MAR": 5.5603,
+        "APR": 6.6005,
+        "MAY": 7.4414,
+        "JUN": 7.9829,
+        "JUL": 7.782,
+        "AUG": 7.1462,
+        "SEP": 6.2998,
+        "OCT": 4.9836,
+        "NOV": 3.7831,
+        "DEC": 3.2042,
+        "ANN": 5.7127
+      },
+      "T2M": {
+        "JAN": 12.06,
+        "FEB": 13.74,
+        "MAR": 17.09,
+        "APR": 20.89,
+        "MAY": 25.34,
+        "JUN": 28.53,
+        "JUL": 29.95,
+        "AUG": 29.9,
+        "SEP": 27.48,
+        "OCT": 23.69,
+        "NOV": 18.68,
+        "DEC": 14.03,
+        "ANN": 21.82
+      },
+      "T2M_MAX": {
+        "JAN": 29.15,
+        "FEB": 34.77,
+        "MAR": 38.58,
+        "APR": 43.42,
+        "MAY": 45.27,
+        "JUN": 45.41,
+        "JUL": 45.32,
+        "AUG": 44.81,
+        "SEP": 42.42,
+        "OCT": 40.76,
+        "NOV": 35.63,
+        "DEC": 32.5,
+        "ANN": 45.41
+      }
+    },
+    "observed_2023_2024_ann": {
+      "2023_T2M_ANN": 22.67,
+      "2023_T2M_MAX_ANN": 43.89,
+      "2023_ALLSKY_ANN": 5.6347,
+      "2024_T2M_ANN": 22.6,
+      "2024_T2M_MAX_ANN": 45.49,
+      "2024_ALLSKY_ANN": 5.7962
+    }
+  },
+  "osm_pilot_fifth_settlement_block_251573566": {
+    "block_way_ids": [
+      251573566
+    ],
+    "block_area_m2": 188545.2,
+    "block_area_ha": 18.85,
+    "block_perimeter_m": 1719.2,
+    "cluster_span_ew_m": 451.3,
+    "cluster_span_ns_m": 516.7,
+    "building_count": 103,
+    "total_roof_footprint_m2": 34363.3,
+    "roof_coverage_pct": 18.23,
+    "mean_footprint_m2": 333.6,
+    "std_footprint_m2": 69.4,
+    "median_footprint_m2": 343.9,
+    "min_footprint_m2": 14.8,
+    "max_footprint_m2": 481.6,
+    "road_segments_intersecting": 44,
+    "road_network_length_m": 4815.8,
+    "open_leisure_parking_polygons": []
+  },
+  "osm_pilot_fifth_settlement_3block_cluster": {
+    "block_way_ids": [
+      251573566,
+      251573565,
+      251573567
+    ],
+    "block_area_m2": 545139.8,
+    "block_area_ha": 54.51,
+    "block_perimeter_m": 5122.2,
+    "cluster_span_ew_m": 1135.8,
+    "cluster_span_ns_m": 663.5,
+    "building_count": 291,
+    "total_roof_footprint_m2": 97202.4,
+    "roof_coverage_pct": 17.83,
+    "mean_footprint_m2": 334.0,
+    "std_footprint_m2": 58.4,
+    "median_footprint_m2": 335.9,
+    "min_footprint_m2": 14.8,
+    "max_footprint_m2": 625.2,
+    "road_segments_intersecting": 140,
+    "road_network_length_m": 14176.9,
+    "open_leisure_parking_polygons": []
+  },
+  "osm_adjacent_services_area_252625179": {
+    "area_m2": 382839.5,
+    "features_parking_and_open": [
+      {
+        "way_id": 252625180,
+        "area_m2": 1216.6,
+        "tags": {
+          "amenity": "parking"
+        }
+      },
+      {
+        "way_id": 252905606,
+        "area_m2": 312.3,
+        "tags": {
+          "leisure": "swimming_pool"
+        }
+      },
+      {
+        "way_id": 252905607,
+        "area_m2": 5436.5,
+        "tags": {
+          "landuse": "grass"
+        }
+      },
+      {
+        "way_id": 316207507,
+        "area_m2": 2553.8,
+        "tags": {
+          "amenity": "parking",
+          "fee": "no",
+          "parking": "surface",
+          "supervised": "no"
+        }
+      }
+    ]
+  },
+  "osm_pilot_al_dyar_compound_251573210": {
+    "block_way_ids": [
+      251573210
+    ],
+    "block_area_m2": 1284103.0,
+    "block_area_ha": 128.41,
+    "block_perimeter_m": 4479.0,
+    "cluster_span_ew_m": 1224.8,
+    "cluster_span_ns_m": 1517.4,
+    "building_count": 123,
+    "total_roof_footprint_m2": 31865.4,
+    "roof_coverage_pct": 2.48,
+    "mean_footprint_m2": 259.1,
+    "std_footprint_m2": 79.0,
+    "median_footprint_m2": 242.3,
+    "min_footprint_m2": 206.4,
+    "max_footprint_m2": 813.2,
+    "road_segments_intersecting": 337,
+    "road_network_length_m": 42230.5,
+    "open_leisure_parking_polygons": [
+      {
+        "way_id": 337171144,
+        "area_m2": 3264.3,
+        "tags": {
+          "leisure": "garden"
+        }
+      },
+      {
+        "way_id": 337171154,
+        "area_m2": 4762.1,
+        "tags": {
+          "leisure": "garden"
+        }
+      },
+      {
+        "way_id": 337171168,
+        "area_m2": 3343.3,
+        "tags": {
+          "leisure": "garden"
+        }
+      },
+      {
+        "way_id": 337171225,
+        "area_m2": 3500.3,
+        "tags": {
+          "leisure": "garden"
+        }
+      },
+      {
+        "way_id": 337171226,
+        "area_m2": 3726.6,
+        "tags": {
+          "leisure": "garden"
+        }
+      },
+      {
+        "way_id": 337171254,
+        "area_m2": 2839.4,
+        "tags": {
+          "leisure": "garden"
+        }
+      },
+      {
+        "way_id": 337475843,
+        "area_m2": 1163.4,
+        "tags": {
+          "leisure": "garden"
+        }
+      },
+      {
+        "way_id": 753303585,
+        "area_m2": 1267.1,
+        "tags": {
+          "leisure": "swimming_pool"
+        }
+      }
+    ]
+  }
+}

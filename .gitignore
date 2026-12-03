@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Large raw GIS shapefiles / GeoJSON tiles (>50 MB) — keep instructions & clipped pilot outputs in repo
+*.shp
+*.dbf
+*.shx
+*.prj
+*.cpg
+*.qgz
+raw_gba_tiles/
+CairoBuildings/
+
+# Preview PNGs & temp exports
+*_preview.png
+*.tmp
+*.log
