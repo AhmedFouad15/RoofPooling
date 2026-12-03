@@ -25,9 +25,13 @@ roof-pooling-giw26/
 │   ├── source_md/                  # Editable Markdown sources, Role 5 Master Notes & 5:35 Video Playbook
 │   └── hackathon_guidelines/       # Official GIW26 Guidelines & QGIS 3D Shapefile guides
 ├── scripts/
+│   ├── build_pilot_geojson.py      # 2-stage 3D shading + optimal BESS siting engine -> app/data/scenarios.json
 │   ├── audit_real_pilot.py         # Real Al Dyar Compound (490 kWp) & 5th Settlement financial audit
 │   ├── calc_financials.py          # Multi-scale & EaaS SPV financial comparison model
 │   └── calc_startup_pl.py          # 3-Year Platform P&L projection (SaaS + EPC Design + EaaS)
+├── app/
+│   ├── index.html                  # Executive 3D MapLibre + Deck.gl interactive dashboard
+│   └── data/scenarios.json         # Pre-computed 5-scale New Cairo scenarios
 └── data/
     └── pilot_new_cairo/            # Live empirical PVGIS v5.3, NASA POWER & OpenStreetMap pilot data
 ```
@@ -46,9 +50,18 @@ roof-pooling-giw26/
 
 ---
 
-## Quick Start (Financial Scripts)
+## Quick Start (3D Prototype & Financial Scripts)
 
-Run from the repository root with Python 3:
+1. **Launch the Interactive 3D Dashboard (for live demo / 60fps OBS recording):**
+
+```bash
+python scripts/build_pilot_geojson.py
+cd app
+python -m http.server 8080
+```
+Then open `http://localhost:8080` in Chrome or Edge. *(Pass `--heights-csv path/to/gba_heights.csv` to `build_pilot_geojson.py` to swap in clipped GlobalBuildingAtlas heights.)*
+
+2. **Run Financial Audit Scripts:**
 
 ```bash
 python scripts/audit_real_pilot.py

@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roof Pooling — 3D Geospatial Solar & BESS Optimizer (New Cairo)</title>
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/deck.gl@8.9.35/dist.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b111b;
+      --panel: rgba(15, 23, 36, 0.92);
+      --card: rgba(24, 34, 52, 0.9);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --crimson: #ef4444;
+      --blue: #3b82f6;
+      --cyan: #06b6d4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    /* Top Navigation Bar */
+    .topbar {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 390px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      padding-right: 12px;
+      border-right: 1px solid var(--border);
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: #ffffff;
+    }
+    .brand-sub {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      color: var(--emerald);
+      text-transform: uppercase;
+    }
+    .scale-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1;
+    }
+    .tab-btn {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 7px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .tab-btn:hover { color: #fff; border-color: rgba(16, 185, 129, 0.5); }
+    .tab-btn.active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: var(--emerald);
+      color: #ffffff;
+    }
+    .toggles {
+      display: flex;
+      gap: 6px;
+    }
+    .toggle-btn {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toggle-btn.on {
+      background: rgba(6, 182, 212, 0.16);
+      border-color: var(--cyan);
+      color: #e0f2fe;
+    }
+    /* Executive Right Sidebar */
+    .sidebar {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      bottom: 16px;
+      width: 360px;
+      z-index: 10;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    }
+    .scale-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--emerald);
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .sc-title {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.25;
+      color: #fff;
+    }
+    .sc-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-top: 4px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .kpi-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .kpi-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .kpi-val.emerald { color: #34d399; }
+    .kpi-val.amber { color: #fbbf24; }
+    .highlight-box {
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-left: 3px solid var(--emerald);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .highlight-box strong { color: #34d399; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px; }
+    .reg-box {
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      border-left: 3px solid var(--blue);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+    .reg-box strong { color: #60a5fa; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px; }
+    .bess-box {
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      border-left: 3px solid var(--amber);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+    .bess-box strong { color: #fbbf24; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px; }
+    .legend {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .leg-item { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .footer-meta {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    /* Building Hover Tooltip */
+    #tooltip {
+      position: absolute;
+      z-index: 20;
+      pointer-events: none;
+      display: none;
+      background: rgba(11, 17, 27, 0.95);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #f8fafc;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      min-width: 210px;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="tooltip"></div>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-title">ROOF POOLING</div>
+      <div class="brand-sub">GIW26 Track 2 • New Cairo</div>
+    </div>
+    <div class="scale-tabs" id="scaleTabs"></div>
+    <div class="toggles">
+      <button class="toggle-btn" id="btnSat" title="Ground-truth against Esri World Imagery">Esri Satellite</button>
+      <button class="toggle-btn on" id="btnArcs" title="Toggle energy flow arcs">Energy Arcs</button>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div>
+      <div class="scale-pill" id="scalePill">LOADING...</div>
+      <div class="sc-title" id="scTitle">Loading Pilot Data...</div>
+      <div class="sc-sub" id="scSub"></div>
+    </div>
+
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="highlight-box" id="verdictBox"></div>
+    <div class="bess-box" id="bessBox" style="display:none;"></div>
+    <div class="reg-box" id="regBox"></div>
+
+    <div class="legend">
+      <div class="leg-item"><span class="dot" style="background:#10b981;"></span>Pooled Solar Host</div>
+      <div class="leg-item"><span class="dot" style="background:#3b82f6;"></span>Zero-HW Off-Taker</div>
+      <div class="leg-item"><span class="dot" style="background:#ef4444;"></span>Shaded / Excluded</div>
+      <div class="leg-item"><span class="dot" style="background:#f59e0b;border-radius:50%;"></span>Optimal Shared BESS</div>
+    </div>
+
+    <div class="footer-meta" id="footerMeta"></div>
+  </aside>
+
+  <script>
+    const DARK_STYLE = {
+      version: 8,
+      sources: {
+        carto: {
+          type: 'raster',
+          tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],
+          tileSize: 256,
+          attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }
+      },
+      layers: [{ id: 'carto-dark', type: 'raster', source: 'carto' }]
+    };
+
+    const ESRI_STYLE = {
+      version: 8,
+      sources: {
+        esri: {
+          type: 'raster',
+          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+          tileSize: 256,
+          attribution: '&copy; Esri World Imagery'
+        }
+      },
+      layers: [{ id: 'esri-sat', type: 'raster', source: 'esri' }]
+    };
+
+    const ROLE_COLORS = {
+      pooled_host: [16, 185, 129, 235],
+      offtaker: [59, 130, 246, 200],
+      shaded_excluded: [239, 68, 68, 220],
+      context_neighbor: [100, 116, 139, 165],
+      high_roi: [16, 185, 129, 230],
+      medium_roi: [245, 158, 11, 210],
+      shaded: [239, 68, 68, 205]
+    };
+
+    let appData = null;
+    let activeKey = 'al_dyar_compound';
+    let showSatellite = false;
+    let showArcs = true;
+    let map = null;
+    let deckOverlay = null;
+
+    function renderDeck(scenario) {
+      const layers = [
+        new deck.PathLayer({
+          id: 'osm-roads',
+          data: (scenario.roads || []).map(path => ({ path })),
+          getPath: d => d.path,
+          getColor: [148, 163, 184, 75],
+          getWidth: 3.5,
+          widthMinPixels: 1.2,
+          capRounded: true,
+          jointRounded: true
+        }),
+        new deck.GeoJsonLayer({
+          id: 'buildings-3d',
+          data: scenario.geojson,
+          extruded: true,
+          wireframe: true,
+          pickable: true,
+          getElevation: f => f.properties.height_m || 12,
+          getFillColor: f => ROLE_COLORS[f.properties.role] || [148, 163, 184, 180],
+          getLineColor: [255, 255, 255, 45],
+          lineWidthMinPixels: 1,
+          material: { ambient: 0.45, diffuse: 0.65, shininess: 32 },
+          onHover: ({ object, x, y }) => {
+            const tt = document.getElementById('tooltip');
+            if (!object) {
+              tt.style.display = 'none';
+              return;
+            }
+            const p = object.properties;
+            const roleLabel = p.role.replace(/_/g, ' ').toUpperCase();
+            tt.innerHTML = `
+              <div style="font-weight:700;color:#34d399;margin-bottom:4px;">Building #${p.id} (${roleLabel})</div>
+              <div>Footprint: <b>${p.area_m2} m²</b> | Usable (60%): <b>${p.usable_m2} m²</b></div>
+              <div>Est. Height: <b>${p.height_m} m</b> | Solar Score: <b>${p.solar_score}/100</b></div>
+              <div>Neighbor Shading Loss: <b>${p.shading_loss_pct}%</b></div>
+              <div>Solar Potential: <b>${p.kwp_potential} kWp</b> (${Number(p.annual_kwh_potential).toLocaleString()} kWh/yr)</div>
+              <div>Est. Annual Demand: <b>${Number(p.est_demand_kwh).toLocaleString()} kWh/yr</b></div>
+            `;
+            tt.style.left = Math.min(window.innerWidth - 260, x + 14) + 'px';
+            tt.style.top = Math.min(window.innerHeight - 170, y + 14) + 'px';
+            tt.style.display = 'block';
+          }
+        })
+      ];
+
+      if (scenario.bess) {
+        if (showArcs && scenario.arcs && scenario.arcs.length) {
+          layers.push(new deck.ArcLayer({
+            id: 'energy-arcs',
+            data: scenario.arcs,
+            getSourcePosition: d => d.source,
+            getTargetPosition: d => d.target,
+            getSourceColor: d => d.type === 'generation' ? [16, 185, 129, 220] : [245, 158, 11, 185],
+            getTargetColor: d => d.type === 'generation' ? [245, 158, 11, 240] : [6, 182, 212, 200],
+            getWidth: d => d.type === 'generation' ? 2.6 : 1.5,
+            greatCircle: false
+          }));
+        }
+
+        layers.push(new deck.ScatterplotLayer({
+          id: 'bess-halo',
+          data: [scenario.bess],
+          getPosition: d => [d.lon, d.lat],
+          getRadius: scenario.key === 'al_dyar_compound' ? 38 : 16,
+          getFillColor: [245, 158, 11, 65],
+          getLineColor: [245, 158, 11, 240],
+          stroked: true,
+          lineWidthMinPixels: 2
+        }));
+
+        layers.push(new deck.ColumnLayer({
+          id: 'bess-column',
+          data: [scenario.bess],
+          diskResolution: 6,
+          radius: scenario.key === 'al_dyar_compound' ? 14 : 6,
+          extruded: true,
+          pickable: true,
+          getPosition: d => [d.lon, d.lat],
+          getElevation: scenario.key === 'al_dyar_compound' ? 42 : 24,
+          getFillColor: [245, 158, 11, 255]
+        }));
+      }
+
+      deckOverlay.setProps({ layers });
+    }
+
+    function updateSidebar(scenario) {
+      const k = scenario.kpis;
+      document.getElementById('scalePill').textContent = scenario.scale_tag;
+      document.getElementById('scTitle').textContent = scenario.title;
+      document.getElementById('scSub').textContent = scenario.subtitle;
+
+      const cards = [
+        { label: 'Buildings / Roof Pool', val: `${k.pooled_hosts} / ${k.buildings_total} roofs`, cls: 'emerald' },
+        { label: 'Solar Capacity', val: k.solar_kwp, cls: 'emerald' },
+        { label: 'Shared BESS', val: k.bess_kwh, cls: 'amber' },
+        { label: 'Total CAPEX', val: k.capex_egp, cls: '' },
+        { label: 'Payback Period', val: k.payback_yrs, cls: 'emerald' },
+        { label: 'Project IRR', val: k.irr_pct, cls: 'emerald' },
+        { label: 'Annual Value / Yield', val: k.annual_savings_egp, cls: '' },
+        { label: 'CO2 Displaced', val: k.co2_tons_yr, cls: 'emerald' }
+      ];
+
+      document.getElementById('kpiGrid').innerHTML = cards.map(c => `
+        <div class="kpi-card">
+          <div class="kpi-label">${c.label}</div>
+          <div class="kpi-val ${c.cls}">${c.val}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('verdictBox').innerHTML = `<strong>Economic & Spatial Verdict</strong>${k.verdict}`;
+      document.getElementById('regBox').innerHTML = `<strong>EgyptERA Regulatory Fit</strong>${k.regulatory}`;
+
+      const bessBox = document.getElementById('bessBox');
+      if (scenario.bess) {
+        bessBox.style.display = 'block';
+        bessBox.innerHTML = `<strong>Stage 2 Optimal BESS Location</strong>${scenario.bess.zone_label} • ${scenario.bess.road_dist_m} m to road access (outside footprints, weighted min-cable hub)`;
+      } else {
+        bessBox.style.display = 'none';
+      }
+    }
+
+    function selectScenario(key, fly = true) {
+      activeKey = key;
+      const sc = appData.scenarios.find(s => s.key === key);
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.key === key);
+      });
+      updateSidebar(sc);
+      renderDeck(sc);
+      if (fly && map) {
+        map.flyTo({
+          center: [sc.camera.lon, sc.camera.lat],
+          zoom: sc.camera.zoom,
+          pitch: sc.camera.pitch,
+          bearing: sc.camera.bearing,
+          duration: 1400,
+          essential: true
+        });
+      }
+    }
+
+    async function init() {
+      const res = await fetch('data/scenarios.json');
+      appData = await res.json();
+      const m = appData.metadata;
+      document.getElementById('footerMeta').innerHTML =
+        `<b>Sources:</b> OSM Footprints + ${m.heights_mode} | <b>PVGIS v5.3:</b> ${m.pvout_kwh_kwp_yr} kWh/kWp/yr | <b>NASA POWER:</b> ${m.tmax_peak_c}°C Peak | <b>Calc CRS:</b> ${m.crs_calc}`;
+
+      const labels = {
+        '1_house': '1. 1 House',
+        '3_houses': '2. 3 Houses',
+        '10_cluster': '3. 10 Buildings',
+        'al_dyar_compound': '4. Al Dyar (490 kWp)',
+        'district_heatmap': '5. District Heatmap'
+      };
+      const tabsEl = document.getElementById('scaleTabs');
+      tabsEl.innerHTML = appData.scenarios.map(s =>
+        `<button class="tab-btn" data-key="${s.key}">${labels[s.key] || s.key}</button>`
+      ).join('');
+      tabsEl.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectScenario(btn.dataset.key, true));
+      });
+
+      const startSc = appData.scenarios.find(s => s.key === activeKey);
+      map = new maplibregl.Map({
+        container: 'map',
+        style: DARK_STYLE,
+        center: [startSc.camera.lon, startSc.camera.lat],
+        zoom: startSc.camera.zoom,
+        pitch: startSc.camera.pitch,
+        bearing: startSc.camera.bearing,
+        antialias: true
+      });
+
+      deckOverlay = new deck.MapboxOverlay({ interleaved: false, layers: [] });
+      map.addControl(deckOverlay);
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
+
+      selectScenario(activeKey, false);
+      map.on('load', () => renderDeck(appData.scenarios.find(s => s.key === activeKey)));
+      map.on('style.load', () => renderDeck(appData.scenarios.find(s => s.key === activeKey)));
+
+      document.getElementById('btnSat').addEventListener('click', e => {
+        showSatellite = !showSatellite;
+        e.target.classList.toggle('on', showSatellite);
+        map.setStyle(showSatellite ? ESRI_STYLE : DARK_STYLE);
+      });
+
+      document.getElementById('btnArcs').addEventListener('click', e => {
+        showArcs = !showArcs;
+        e.target.classList.toggle('on', showArcs);
+        renderDeck(appData.scenarios.find(s => s.key === activeKey));
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
