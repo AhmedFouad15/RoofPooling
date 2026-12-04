@@ -61,33 +61,33 @@ Replacing single-angle screening with true seasonal raycasting, `role2_solar_sta
 
 Diurnal hourly demand profiles (`8,760` hrs in `EET = UTC+2`) were synthesized from live PVGIS 2023 `T2m` Cooling Degree Hours (`CDH = max(0, T2m - 24.0 °C)`), weighted toward late afternoon/evening HVAC operation (`13:00–01:00` multiplier `1.30x`) and scaled to participating 3D building volumes. Simulating `10` independent unpooled homes (with independent stochastic occupancy jitter and private `15 kWh` batteries = `150 kWh`) vs. `10_cluster` (`119.4 kWp` + `120 kWh` shared hub) mathematically quantifies **load-diversity peak coincidence reduction of 25.6%** (`147.0 kW` non-coincident sum -> `109.5 kW` coincident peak) while cutting storage capacity **20.0% (`150 kWh -> 120 kWh`)**.
 
-For LFP dispatch (`η_rt = 92.0%`, `η_c = η_d = sqrt(0.92)`, SOC `[10%, 95%]`, `0.5C` max power, `0.005%/hr` self-discharge), initial greedy afternoon discharge prematurely depleted the battery between `15:00–16:30` before the `19:00–21:00` Cairo peak arrived. Role 2 replaced greedy rules with an exact daily **1D-bisection Water-Filling Smart EMS** triggered at `15:00 EET` over each day's `15:00–23:00` net load deficit (`def_vec`), finding the optimal grid ceiling `P_cap*` that uniformly shaves peak evening grid draw while protecting afternoon SOC. Every 8,760-hour simulation passed both runtime AC bus energy balance (`ac_residual = 0.000000 kWh`) and DC battery storage balance (`dc_residual = 0.000000 kWh`).
+For LFP dispatch (`η_rt = 92.0%`, `η_c = η_d = sqrt(0.92)`, SOC `[10%, 95%]`, `0.5C` max power, `0.005%/hr` self-discharge), initial greedy afternoon discharge prematurely depleted the battery between `15:00–16:30` before the `19:00–21:00` Cairo peak arrived. Role 2 replaced greedy rules with an exact daily **1D-bisection Water-Filling Smart EMS** triggered at `15:00 EET` over `15:00–23:00` deficits (projecting pre-deficit surplus charging strictly up to `95% SOC` minus self-discharge), finding the optimal grid ceiling `P_cap*` that flatly caps evening grid draw down to the `10%` floor. Every 8,760-hour simulation passed both runtime AC bus energy balance (`ac_residual = 0.000000 kWh`) and DC battery storage balance (`dc_residual = 0.000000 kWh`).
 
-| Scale Scenario (PV / BESS Spec) | Annual PV (kWh) | Annual Load (kWh) | SCR (%) | SSR (%) | Evening Peak kW (Before → After) | Evening Energy Shaved (%) | EFC / yr | AC & DC Residual |
+| Scale Scenario (PV / BESS Spec) | Annual PV (kWh) | Annual Load (kWh) | SCR (%) | SSR (%) | Evening Peak kW (Before → After) | Evening Energy Shaved (%) | DC EFC / yr | AC & DC Residual |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1_house** (8.0 kWp / 10 kWh Air) | 13,673 | 11,500 | 58.48% | 67.31% | 6.1 → 3.8 kW (**-37.3%**) | 59.5% | 297.0 | **0.0 kWh** |
-| **3_houses** (40.8 kWp / 40 kWh Liq) | 76,572 | 72,000 | 55.30% | 57.39% | 27.9 → 18.9 kW (**-32.3%**) | 38.3% | 297.9 | **0.0 kWh** |
-| **10_cluster** (119.4 kWp / 120 kWh Liq) | 223,669 | 255,000 | 62.05% | 53.22% | 109.5 → 70.1 kW (**-36.0%**) | 31.9% | 296.9 | **0.0 kWh** |
-| **al_dyar Liquid** (493.2 kWp / 490 kWh) | 925,525 | 1,150,000 | **65.10%** | 51.31% | 444.9 → 333.3 kW (**-25.1%**) | **28.9%** | 296.0 | **0.0 kWh** |
+| **1_house** (4.8 kWp / 5 kWh Air) | 8,204 | 7,200 | 55.86% | 61.86% | 3.8 → 2.2 kW (**-43.6%**) | 47.9% | 310.3 | **0.0 kWh** |
+| **3_houses** (40.8 kWp / 40 kWh Liq) | 76,572 | 72,000 | 55.30% | 57.34% | 27.9 → 18.9 kW (**-32.3%**) | 38.3% | 310.4 | **0.0 kWh** |
+| **10_cluster** (119.4 kWp / 120 kWh Liq) | 223,669 | 255,000 | 62.05% | 53.18% | 109.5 → 70.1 kW (**-36.0%**) | 32.0% | 309.4 | **0.0 kWh** |
+| **al_dyar Liquid** (493.2 kWp / 490 kWh) | 925,525 | 1,150,000 | **65.10%** | 51.27% | 444.9 → 333.3 kW (**-25.1%**) | **28.9%** | 308.5 | **0.0 kWh** |
 
 <div style="page-break-inside: avoid; text-align: center;">
 <img src="file:///C:/Users/Ahmed/roof-pooling-giw26/docs/figures/role2_fig2_8760h_bess_dispatch_profiles.png" style="width: 100%; height: auto; border: 1px solid #E6DAC4; border-radius: 4px; margin: 2mm auto; display: block;" />
-<p style="text-align: left;"><em>Figure 2: Al Dyar 24-hour Water-Filling Smart EMS dispatch profiles across July Peak Summer Day (Left) and December 21 Winter Solstice Day (Right), demonstrating full daytime charging to 95% SOC followed by flat evening peak capping across 17:00–21:00 EET down to the 10% SOC reserve floor.</em></p>
+<p style="text-align: left;"><em>Figure 2: Al Dyar 24-hour Water-Filling Smart EMS dispatch profiles across July Peak Summer Day (Left) and December 21 Winter Solstice Day (Right), demonstrating daytime charging to 95% SOC followed by flat evening peak capping (17:00–23:00 EET at 92.6 kW in Winter) down to the 10% SOC reserve floor.</em></p>
 </div>
 
 ## 3.2 Track 2B Thermal Counter-Factual & 0–1,000 kWh Sizing Sweep Proof
 
 Running Al Dyar's identical 8,760-hour profile with an **Air-Cooled LFP counter-factual** (`T_cell = T2m + 8.5 °C`, BMS linearly derating C-rate `3.5%/°C` above `45 °C`) vs. **Active Liquid Cooling** (`722.9 kWh/yr` chiller parasitic load = only **0.08% of PV output** when `T2m > 32 °C`) empirically proves Track 2B hardware selection:
-* **Air-Cooled LFP:** Cell temperatures spike to **49.3 °C** (2023 max; **~54.0 °C** under Jun 2024 peak), triggering **163 BMS-derated hours** and shortening projected life to **10.5 yrs** (requiring Year-7/14 pack refreshes).
-* **Liquid-Cooled LFP:** Cell temperatures stay bounded **`<= 28.6 °C`** in 2023 (`<= 31.5 °C` extreme), achieving **0 BMS-derated hours** and **18.0 yrs** projected life (`296 EFC/yr` vs `6,000`-cycle LFP rating).
+* **Air-Cooled LFP:** Cell temperatures spike to **49.3 °C** (2023 max; **54.0 °C** under Jun 2024 peak), triggering **163 BMS-derated hours** and shortening projected life to **10.1 yrs** (requiring Year-7/14 pack refreshes).
+* **Liquid-Cooled LFP:** Cell temperatures stay bounded **`<= 28.6 °C`** in 2023 (**`29.6 °C`** extreme at `45.49 °C` ambient), achieving **0 BMS-derated hours** and **18.0 yrs** projected life (`308.5 EFC/yr` DC throughput vs `6,000`-cycle LFP rating).
 
 Sweeping shared storage size `0 -> 1,000 kWh` on the `493.2 kWp` compact array reveals a textbook technical-financial knee right at **490 kWh (`1:1 kWh/kWp`)**:
-* **Peak Shaving Saturation:** Evening peak kW shaving climbs from `0.0%` (`0 kWh`) -> `12.7%` (`200 kWh`) -> **25.1% (-111.5 kW at 490 kWh)** -> `26.2%` (`600 kWh`) -> `25.9%` (`1,000 kWh`), gaining only `+1.1%` beyond `490 kWh`.
-* **Dual Economic Framing (`audit_real_pilot.py` reconciliation):** Under strict Phase-1 Zero-Export (`1,150 MWh/yr` partial load, `0 EGP` spilled export), IRR sits conservatively at **9.86% (`490 kWh`)** -> `13.71%` (`0 kWh`). Across the full Al Dyar compound (`894` estates absorbing 100% of solar yield + `150 EGP/kW/mo` peak demand relief), `490 kWh` achieves **17.82% Full-Compound EaaS IRR** and **6.29-year payback**, delivering **2.85 hrs** evening critical-load backup autonomy.
+* **Peak Shaving Saturation:** Evening peak kW shaving climbs from `0.0%` (`0 kWh`) -> `12.7%` (`200 kWh`) -> **25.1% (-111.6 kW at 490 kWh)** -> `26.2%` (`600 kWh`) -> `25.9%` (`1,000 kWh`), declining slightly above `600 kWh` as summer midday AC limits recharge (~550 kWh) while oversized containers add parasitic chiller draw.
+* **Dual Economic Framing (Full IEC Cable CAPEX in Both Cases):** Including the audited `1,298,795 EGP` LV feeder + trench CAPEX (`14,575,195 EGP` total at `490 kWh`), strict Phase-1 Zero-Export yields **9.86% IRR** (`13.71%` at `0 kWh`), while Full-Compound EaaS (`894` estates absorbing 100% of `925,525 kWh/yr` yield + `150 EGP/kW/mo` demand relief) achieves **16.93% IRR** and **6.62-year payback**, delivering **2.95 hrs** backup autonomy (`135.4 kW` = 50% essential summer evening load).
 
 <div style="page-break-inside: avoid; text-align: center;">
 <img src="file:///C:/Users/Ahmed/roof-pooling-giw26/docs/figures/role2_fig3_bess_sizing_and_thermal_sweep.png" style="width: 100%; height: auto; border: 1px solid #E6DAC4; border-radius: 4px; margin: 2mm auto; display: block;" />
-<p style="text-align: left;"><em>Figure 3: (Left) Al Dyar 0–1,000 kWh BESS capacity sweep proving evening peak kW shaving saturates immediately above the 490 kWh (1:1 kWh/kWp) Pareto knee at 17.8% EaaS IRR. (Right) Liquid-cooled vs air-cooled LFP cell thermal curve across Cairo ambient temperatures showing 163 BMS-derated hours prevented above the 45.0 °C BMS limit.</em></p>
+<p style="text-align: left;"><em>Figure 3: (Left) Al Dyar 0–1,000 kWh BESS capacity sweep proving evening peak kW shaving saturates above the 490 kWh (1:1 kWh/kWp) Pareto knee at 16.93% EaaS IRR. (Right) Liquid-cooled (28.6°C '23 / 29.6°C ext.) vs air-cooled LFP cell thermal curve across Cairo ambient temperatures showing 163 BMS-derated hours prevented above 45.0 °C.</em></p>
 </div>
 
 ---
@@ -96,31 +96,31 @@ Sweeping shared storage size `0 -> 1,000 kWh` on the `493.2 kWp` compact array r
 
 Global `solar_score` ranking initially selected 15 isolated roofs scattered across Al Dyar's entire `128.41 ha` footprint. Running Role 2's 3-phase 400V IEC 60364-5-52 feeder audit exposed an immediate fatal engineering flaw: **`10,019.3 m` of cumulative feeder runs** requiring up to **`XLPE Al 4x240 mm²` cables**, suffering **4.13% worst-case voltage drop (IEC `> 3.0%` FAIL)** and **12,487,973 EGP** cabling cost. Furthermore, the naive unconstrained geometric centroid fell **inside a residential building footprint** across all three pooled scales (`3_houses`, `10_cluster`, and `al_dyar_compound`) and breached `<= 25.0 m` roadside access (`27.0 m` in `10_cluster`; `30.9 m` in `al_dyar_compound`).
 
-Role 2 resolved both issues jointly by optimizing **Spatially Compact Host Clustering (`select_compact_al_dyar_cluster`)** paired with **Constrained Weber BESS Siting** (`>= radius_b + 6 m` outside all `894` footprints, outside swimming pools, `<= 25 m` road access, Copernicus DEM `slope <= 5.0°`):
+Role 2 resolved both issues jointly by optimizing **Spatially Compact Host Clustering (`select_compact_al_dyar_cluster`)** paired with **Constrained Weber BESS Siting** (`>= 6.0 m` true polygon-edge clearance outside ALL `894` Al Dyar footprints — `16.67 m` achieved at Al Dyar, `12.44 m` in `3_houses`, `9.90 m` in `10_cluster` — outside pools, `<= 25 m` road access, exact Open-Meteo Copernicus DEM query & `slope <= 5.0°`):
 
 | Audited Site Configuration | Pooled Hosts & Radius | Total Conductor (1.28x) | Shared Street Trench (0.45x) | Peak 3-Ph ΔV (%) | IEC <= 3.0% | Annual I²R Loss | Auditable Cable + Trench CAPEX |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **3_houses** (Optimal Hub) | 2 hosts (40.8 kWp) | 66.8 m (Al 4x35) | 66.8 m | **0.43%** | **PASS** | 0.27% | **40,080 EGP** |
-| **10_cluster** (Optimal Hub) | 5 hosts (119.4 kWp) | 245.6 m (Al 4x35) | 110.5 m | **1.21%** | **PASS** | 0.47% | **113,585 EGP** |
-| *Al Dyar Naive Scattered Baseline* | *15 roofs across 128 ha* | *10,019.3 m (up to 4x240)* | *4,508.7 m* | *4.13%* | **FAIL** | *1.75%* | *12,487,973 EGP* |
-| **al_dyar Compact Optimum** | **26 hosts (140.1 m rad, 493.2 kWp)** | **2,808.2 m (Al 4x35)** | **1,263.7 m** | **2.21%** | **PASS** | **0.82%** | **1,298,795 EGP** (-89.6%) |
+| **3_houses** (Optimal Hub) | 2 hosts (40.8 kWp) | 66.8 m (Al 4×35) | 66.8 m | **0.43%** | **PASS** | 0.27% | **40,080 EGP** |
+| **10_cluster** (Optimal Hub) | 5 hosts (119.4 kWp) | 245.6 m (Al 4×35) | 110.5 m | **1.21%** | **PASS** | 0.47% | **113,585 EGP** |
+| *Al Dyar Naive Scattered Baseline* | *15 roofs across 128 ha* | *10,019.3 m (up to 4×240)* | *4,508.7 m* | *4.13%* | **FAIL** | *1.75%* | *12,487,973 EGP* |
+| **al_dyar Compact Optimum** | **26 hosts (140.1 m rad, 493.2 kWp)** | **2,808.2 m (Al 4×35)** | **1,263.7 m** | **2.21%** | **PASS** | **0.82%** | **1,298,795 EGP** (-89.6%) |
 
-All 26 compact Al Dyar solar hosts connect to hub `(30.019479° N, 31.471495° E)` (`295.0 m ASL`, slope **`1.69°`**, **`0.0 m`** roadside setback) using one standardized **`XLPE Al 4x35 mm²`** cable spec, cutting conductor length by **`72.0%`**, halving resistive `I²R` energy loss (`1.75% -> 0.82%`), and saving **`11.19M EGP`** in LV cabling while staying safely below EgyptERA's **`< 500 kW` Circular 3/2023 limit** (`493.2 kWp`).
+All 26 compact Al Dyar solar hosts connect to hub `(30.019479° N, 31.471495° E)` (`295.0 m ASL` exact Copernicus DEM, slope **`1.69°`**, **`0.0 m`** roadside setback, **`16.67 m`** building polygon clearance; `10_cluster` resolves **`281.0 m ASL`**) using one standardized **`XLPE Al 4x35 mm²`** cable spec, cutting conductor length by **`72.0%`**, halving resistive `I²R` energy loss (`1.75% -> 0.82%`), and saving **`11.19M EGP`** in LV cabling while staying safely below EgyptERA's **`< 500 kW` Circular 3/2023 limit** (`493.2 kWp`).
 
 <div style="page-break-inside: avoid; text-align: center;">
 <img src="file:///C:/Users/Ahmed/roof-pooling-giw26/docs/figures/role2_fig4_constrained_bess_siting_cables.png" style="max-height: 112mm; width: auto; max-width: 100%; border: 1px solid #E6DAC4; border-radius: 4px; margin: 2mm auto; display: block;" />
-<p style="text-align: left;"><em>Figure 4: EPSG:32636 Al Dyar Compound spatial optimization map contrasting the rejected unconstrained centroid (hitting a building footprint 30.9 m off-road) against the constrained Weber hub (295.0 m ASL, 1.69° slope, 0.0 m road setback) serving 26 compact hosts (493.2 kWp, max ΔV = 2.21% IEC PASS).</em></p>
+<p style="text-align: left;"><em>Figure 4: EPSG:32636 Al Dyar Compound spatial optimization map contrasting the rejected unconstrained centroid (hitting a building footprint 30.9 m off-road) against the constrained Weber hub (295.0 m ASL, 1.69° slope, 0.0 m road setback, 16.67 m building clearance) serving 26 compact hosts (493.2 kWp, max ΔV = 2.21% IEC PASS).</em></p>
 </div>
 
 ---
 
 # 5. Live 3D Prototype Integration (`app/data/scenarios.json`)
 
-Running `scripts/build_pilot_geojson.py` now ingests all Role 2 outputs cleanly into [app/data/scenarios.json](file:///C:/Users/Ahmed/roof-pooling-giw26/app/data/scenarios.json) (**2,137.1 KB**) and surfaces seasonal shading + BESS KPIs directly in [app/index.html](file:///C:/Users/Ahmed/roof-pooling-giw26/app/index.html):
-* **`1_house`:** Focus shaded roof (`8.0 kWp`), **`8.93%` annual / `32.14%` winter GBA shading**, `-37.3%` solo peak shave (`10 kWh` air pack, `10.5 yr` life) — proving standalone disadvantage.
-* **`3_houses`:** `3` roofs (`2` pooled, **`40.8 kWp / 40 kWh`**), `SCR 55.3%`, `-32.3%` evening peak kW, **`max ΔV = 0.43%`**.
-* **`10_cluster`:** `10` roofs (`5` pooled, **`119.4 kWp / 120 kWh`**), **`-25.6%` diversity peak gain**, `-20%` storage sizing, `-36.0%` peak kW, **`max ΔV = 1.21%`**.
-* **`al_dyar_compound`:** `894` habitable GBA roofs (**`26` compact hosts = `493.2 kWp < 500 kW`** / `490 kWh` liquid LFP), `SCR 65.1%`, **`-25.1%` peak kW**, `0` derated hrs, **`max ΔV = 2.21% <= 3%`**.
+Running `scripts/build_pilot_geojson.py` now ingests all Role 2 outputs dynamically into [app/data/scenarios.json](file:///C:/Users/Ahmed/roof-pooling-giw26/app/data/scenarios.json) (**2,137.1 KB**) and surfaces seasonal shading, true Role 2 CAPEX/IRR, and BESS KPIs directly in [app/index.html](file:///C:/Users/Ahmed/roof-pooling-giw26/app/index.html):
+* **`1_house`:** Focus shaded roof `#1548345` (**`4.8 kWp`** actual GBA array / `5 kWh` air pack, `156,600 EGP`), **`8.93%` annual / `32.14%` winter GBA shading**, **`-43.6%`** peak shave (`10.1 yr` life, `163` BMS derates) — proving standalone disadvantage.
+* **`3_houses`:** `3` roofs (`2` pooled, **`40.8 kWp / 40 kWh`**, `1.13M EGP`, `17.86%` IRR), `SCR 55.3%`, `-32.3%` peak kW, **`max ΔV = 0.43%`**.
+* **`10_cluster`:** `10` roofs (`5` pooled, **`119.4 kWp / 120 kWh`**, `3.34M EGP`, `18.31%` IRR), **`-25.6%` diversity peak gain**, `-20%` storage sizing, `-36.0%` peak kW, **`max ΔV = 1.21%`**.
+* **`al_dyar_compound`:** `894` habitable GBA roofs (**`26` compact hosts = `493.2 kWp < 500 kW`** / `490 kWh` liquid LFP, **`14.58M EGP`**, **`16.93%` EaaS IRR**, `6.62 yr` payback, `509.0 tCO2/yr`), `SCR 65.1%`, **`-25.1%` peak kW**, `0` derated hrs, **`max ΔV = 2.21% <= 3%`**.
 * **`district_heatmap`:** `1,491` habitable roofs (`1,137` high-ROI score `>= 75`), **`20,546 kWp` bankable PV**, `38.56M kWh/yr` yield, `21,208 tCO2/yr`.
 
 ## 5.1 Role 2 Verified Engineering Artifacts & Cross-Role Sign-Off

@@ -8,7 +8,7 @@
       "unconstrained_centroid": {
         "utm_e": 349094.56,
         "utm_n": 3320840.02,
-        "violates_building_exclusion": true,
+        "violates_building_exclusion": false,
         "violates_pool_exclusion": false,
         "dist_to_road_m": 24.4
       },
@@ -19,7 +19,9 @@
         "utm_n": 3320839.02,
         "zone_label": "Roadside Utility / Setback Pad",
         "road_dist_m": 0.0,
+        "min_building_edge_clearance_m": 12.44,
         "dem_elev_m_asl": 281.0,
+        "dem_elev_source": "Copernicus DEM (exact hub query)",
         "dem_slope_deg": 1.17,
         "slope_pass_le_5deg": true
       },
@@ -88,7 +90,9 @@
         "utm_n": 3320824.45,
         "zone_label": "Roadside Utility / Setback Pad",
         "road_dist_m": 0.0,
-        "dem_elev_m_asl": 282.0,
+        "min_building_edge_clearance_m": 9.9,
+        "dem_elev_m_asl": 281.0,
+        "dem_elev_source": "Copernicus DEM (exact hub query)",
         "dem_slope_deg": 0.84,
         "slope_pass_le_5deg": true
       },
@@ -208,7 +212,9 @@
         "utm_n": 3321480.15,
         "zone_label": "Roadside Utility / Setback Pad",
         "road_dist_m": 0.0,
+        "min_building_edge_clearance_m": 22.57,
         "dem_elev_m_asl": 301.0,
+        "dem_elev_source": "Copernicus DEM (exact hub query)",
         "dem_slope_deg": 1.24,
         "slope_pass_le_5deg": true
       },
@@ -498,7 +504,9 @@
         "utm_n": 3321927.62,
         "zone_label": "Roadside Utility / Setback Pad",
         "road_dist_m": 0.0,
+        "min_building_edge_clearance_m": 16.67,
         "dem_elev_m_asl": 295.0,
+        "dem_elev_source": "Copernicus DEM (exact hub query)",
         "dem_slope_deg": 1.69,
         "slope_pass_le_5deg": true
       },

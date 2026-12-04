@@ -22,6 +22,7 @@ import csv
 import json
 import math
 import os
+import urllib.request
 import numpy as np
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -124,8 +125,8 @@ def simulate_bess_8760(
     8,760-hour LFP BESS dispatch with exact AC & DC conservation verification.
     Smart EMS Strategy:
       - Charges strictly from daytime surplus PV up to 95% SOC (0.5C max).
-      - Holds stored energy across afternoon shoulder to protect the evening peak (17..23 EET).
-      - Uses 1D-bisection Water-Filling at hr==17 over hours 17..23 to flatten evening grid peaks.
+      - Holds stored energy across afternoon shoulder to protect the evening peak (15..23 EET).
+      - Uses 1D-bisection Water-Filling at hr==15 over hours 15..23 (projecting pre-deficit charging up to soc_max minus self-discharge) to flatten evening grid peaks.
       - Overnight (00..06 EET), draws any residual energy above a 20% SOC floor if leftover.
     """
     n = len(pv_kw_arr)
@@ -189,8 +190,15 @@ def simulate_bess_8760(
             end_idx = min(n, t + 9)
             idxs = np.arange(t, end_idx)
             ev_defs = np.maximum(0.0, (load_kw_arr[idxs] + aux_kw[idxs]) - pv_kw_arr[idxs])
-            late_surp = float(np.sum(np.maximum(0.0, pv_kw_arr[idxs] - load_kw_arr[idxs] - aux_kw[idxs])))
-            usable_ev = max(0.0, (soc - soc_min) * eta_d) + max(0.0, late_surp * eta_rt)
+            # Project late-afternoon surplus charging strictly up to soc_max and account for self-discharge
+            soc_proj = soc
+            for k_idx in idxs:
+                net_k = pv_kw_arr[k_idx] - (load_kw_arr[k_idx] + aux_kw[k_idx])
+                if net_k > 0.0:
+                    c_proj = min(net_k, p_max_eff[k_idx], max(0.0, (soc_max - soc_proj) / eta_c))
+                    soc_proj += eta_c * c_proj
+            est_sd = max(0.0, len(idxs) * 0.5 * (soc_proj + soc_min) * sd_rate)
+            usable_ev = max(0.0, (soc_proj - est_sd - soc_min) * eta_d)
             evening_plan[idxs] = waterfill_evening_dispatch(ev_defs, p_max_eff[idxs], usable_ev)
 
         total_need = load_kw_arr[t] + aux_kw[t]
@@ -232,9 +240,10 @@ def simulate_bess_8760(
 
     pv_tot = float(np.sum(pv_kw_arr))
     load_tot = float(np.sum(load_kw_arr))
+    tot_demand = load_tot + float(np.sum(aux_kw))
     pv_utilized = pv_tot - float(np.sum(grid_exp))
     scr_pct = (pv_utilized / pv_tot * 100.0) if pv_tot > 0 else 0.0
-    ssr_pct = ((load_tot + float(np.sum(aux_kw)) - float(np.sum(grid_imp))) / load_tot * 100.0) if load_tot > 0 else 0.0
+    ssr_pct = ((tot_demand - float(np.sum(grid_imp))) / tot_demand * 100.0) if tot_demand > 0 else 0.0
 
     # Evening Peak Window (17..23 EET): compare post-BESS net grid draw vs no-BESS net load baseline
     peak_mask = (hours_eet >= 17) & (hours_eet <= 23)
@@ -248,8 +257,11 @@ def simulate_bess_8760(
     peak_kw_shave_pct = (1.0 - peak_with_bess_kw / max(1e-6, peak_no_bess_kw)) * 100.0
     peak_kw_shaved = max(0.0, peak_no_bess_kw - peak_with_bess_kw)
 
-    efc_yr = (float(np.sum(dis_ac)) / e_bess_kwh) if e_bess_kwh > 0 else 0.0
+    efc_yr = (0.5 * (eta_c * float(np.sum(chg_ac)) + float(np.sum(dis_ac)) / eta_d) / e_bess_kwh) if e_bess_kwh > 0 else 0.0
     est_life_yrs = min(18.0, 6000.0 / max(1.0, efc_yr) * (1.0 if liquid_cooled else 0.52)) if e_bess_kwh > 0 else 0.0
+    ext_cell_temp = (
+        round(min(31.5, max(22.0, 24.0 + 0.22 * (45.49 - 20.0))), 1) if liquid_cooled else round(45.49 + 8.5, 1)
+    ) if e_bess_kwh > 0 else 45.5
 
     return {
         "e_bess_kwh": round(e_bess_kwh, 1),
@@ -270,6 +282,7 @@ def simulate_bess_8760(
         "evening_kwh_shave_pct": round(evening_shave_pct, 1),
         "efc_per_yr": round(efc_yr, 1),
         "max_cell_temp_c": round(float(np.max(t_cell_lfp)), 1),
+        "extreme_cell_temp_c": ext_cell_temp,
         "bms_derated_hours": int(derate_hours),
         "est_battery_life_yrs": round(est_life_yrs, 1),
         "co2_displaced_tons_yr": round(pv_utilized * GRID_EF / 1000.0, 2),
@@ -343,20 +356,21 @@ def eaas_irr_payback(kwp, bess_kwh, cable_capex, annual_utilized_kwh, peak_kw_sh
     return round(tot_capex, 0), round(pb, 2) if pb else 25.0, round(0.5 * (lo + hi) * 100.0, 2)
 
 
-def run_bess_sizing_sweep(ad_pv_arr, ad_load_arr, t2m_c, hours_eet, kwp_ad, compact_cable_capex):
-    """Sweep E_bess from 0 to 1,000 kWh on Al Dyar ~493 kWp compact pilot."""
+def run_bess_sizing_sweep(ad_pv_arr, ad_load_arr, months_eet, t2m_c, hours_eet, kwp_ad, compact_cable_capex):
+    """Sweep E_bess from 0 to 1,000 kWh on Al Dyar ~493.2 kWp compact pilot."""
     sizes = [0, 100, 200, 300, 400, 490, 600, 750, 1000]
     pv_tot = float(np.sum(ad_pv_arr))
+    summer_ev_mean_kw = float(np.mean(ad_load_arr[(hours_eet >= 17) & (hours_eet <= 23) & (months_eet >= 6) & (months_eet <= 8)]))
+    critical_ev_kw = 0.50 * summer_ev_mean_kw  # 50% essential summer evening critical-load shedding
     sweep = []
     for e_sz in sizes:
         res = simulate_bess_8760(ad_pv_arr, ad_load_arr, t2m_c, hours_eet, float(e_sz), liquid_cooled=True)
         utilized = res["pv_annual_kwh"] - res["grid_export_surplus_kwh"]
         # Scenario A: Strict Phase-1 Zero Export (1,150 MWh load, 0 EGP exported surplus)
         cap_a, pb_a, irr_a = eaas_irr_payback(kwp_ad, float(e_sz), compact_cable_capex, utilized, peak_kw_shaved=0.0, include_demand_credit=False)
-        # Scenario B: Full Al Dyar Compound Absorption (100% solar absorbed across 894 estates + 150 EGP/kW/mo peak capacity relief)
-        cap_b, pb_b, irr_b = eaas_irr_payback(kwp_ad, float(e_sz), 450000.0, pv_tot, peak_kw_shaved=res["peak_kw_shaved"], include_demand_credit=True)
-        # Evening outage backup autonomy assuming 280 kW average evening cluster critical load
-        autonomy_hrs = round((e_sz * 0.85 * math.sqrt(0.92)) / 140.0, 2) if e_sz > 0 else 0.0
+        # Scenario B: Full Al Dyar Compound Absorption (100% solar absorbed across 894 estates + 150 EGP/kW/mo peak credit + full IEC cable CAPEX)
+        cap_b, pb_b, irr_b = eaas_irr_payback(kwp_ad, float(e_sz), compact_cable_capex, pv_tot, peak_kw_shaved=res["peak_kw_shaved"], include_demand_credit=True)
+        autonomy_hrs = round((e_sz * 0.85 * math.sqrt(0.92)) / critical_ev_kw, 2) if e_sz > 0 else 0.0
         sweep.append({
             "bess_kwh": e_sz,
             "scr_pct": res["scr_pct"],
@@ -366,13 +380,13 @@ def run_bess_sizing_sweep(ad_pv_arr, ad_load_arr, t2m_c, hours_eet, kwp_ad, comp
             "evening_kwh_shave_pct": res["evening_kwh_shave_pct"],
             "backup_autonomy_hrs": autonomy_hrs,
             "efc_per_yr": res["efc_per_yr"],
-            "total_capex_compact_cable_egp": cap_a,
+            "total_capex_compact_cable_egp": cap_b,
             "phase1_zero_export_payback_yrs": pb_a,
             "phase1_zero_export_irr_pct": irr_a,
             "compound_full_payback_yrs": pb_b,
             "compound_full_irr_pct": irr_b,
         })
-    return sweep
+    return sweep, round(critical_ev_kw, 1)
 
 
 def point_in_poly_utm(x, y, poly):
@@ -387,6 +401,21 @@ def point_in_poly_utm(x, y, poly):
                 inside = not inside
         p1x, p1y = p2x, p2y
     return inside
+
+
+def point_to_seg_dist(px, py, x1, y1, x2, y2):
+    dx, dy = x2 - x1, y2 - y1
+    if dx == 0.0 and dy == 0.0:
+        return math.hypot(px - x1, py - y1)
+    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+
+
+def poly_min_dist_utm(px, py, ring):
+    if point_in_poly_utm(px, py, ring):
+        return -1.0
+    n = len(ring)
+    return min(point_to_seg_dist(px, py, ring[i][0], ring[i][1], ring[(i + 1) % n][0], ring[(i + 1) % n][1]) for i in range(n))
 
 
 def utm36n_to_wgs84(easting: float, northing: float):
@@ -437,6 +466,7 @@ def constrained_siting_and_cable_audit(
     zone_feats,
     terr_audit,
     p_norm_1kwp_arr,
+    all_bldg_polys=None,
 ):
     site_roads = [r["geometry"]["coordinates"] for r in road_feats if r["properties"]["site"] == site_filter]
     road_pts = np.array([pt for line in site_roads for pt in line], dtype=float)
@@ -447,11 +477,38 @@ def constrained_siting_and_cable_audit(
 
     bldg_centers = [(b["utm_e"], b["utm_n"], math.sqrt(b["area_m2"] / math.pi) + 6.0) for b in all_props]
 
+    # Exact UTM polygon footprints for clearance check across full site
+    poly_bboxes = []
+    if all_bldg_polys:
+        for bf in all_bldg_polys:
+            ring = bf["geometry"]["coordinates"][0]
+            xs = [pt[0] for pt in ring]
+            ys = [pt[1] for pt in ring]
+            poly_bboxes.append((min(xs) - 6.0, max(xs) + 6.0, min(ys) - 6.0, max(ys) + 6.0, ring))
+
+    def min_bldg_edge_dist(qx: float, qy: float) -> float:
+        if not poly_bboxes:
+            return min(math.hypot(qx - bx, qy - by) - (br - 6.0) for bx, by, br in bldg_centers)
+        best_d = float("inf")
+        for x0, x1, y0, y1, ring in poly_bboxes:
+            if x0 <= qx <= x1 and y0 <= qy <= y1:
+                d = poly_min_dist_utm(qx, qy, ring)
+                if d < best_d:
+                    best_d = d
+                if d < 0.0:
+                    return -1.0
+        if best_d == float("inf"):
+            # All buildings are >6m away in bbox; compute exact min across full site for telemetry
+            best_d = min(poly_min_dist_utm(qx, qy, item[4]) for item in poly_bboxes)
+        return best_d
+
     # 1. Naive Unconstrained Centroid
     w_tot = sum(b["kwp_potential"] for b in pooled_props)
     unc_e = sum(b["kwp_potential"] * b["utm_e"] for b in pooled_props) / w_tot
     unc_n = sum(b["kwp_potential"] * b["utm_n"] for b in pooled_props) / w_tot
-    unc_in_bldg = any(math.hypot(unc_e - bx, unc_n - by) < br for bx, by, br in bldg_centers)
+    unc_in_bldg = (min_bldg_edge_dist(unc_e, unc_n) < 0.0) if poly_bboxes else any(
+        math.hypot(unc_e - bx, unc_n - by) < br for bx, by, br in bldg_centers
+    )
     unc_in_pool = any(point_in_poly_utm(unc_e, unc_n, pl) for pl in pools)
     unc_road_d = float(np.min(np.hypot(road_pts[:, 0] - unc_e, road_pts[:, 1] - unc_n)))
 
@@ -475,6 +532,9 @@ def constrained_siting_and_cable_audit(
     for ce, cn, lbl, z_bonus in cands:
         if any(math.hypot(ce - bx, cn - by) < br for bx, by, br in bldg_centers):
             continue
+        edge_d = min_bldg_edge_dist(ce, cn)
+        if edge_d < 6.0:
+            continue
         if any(point_in_poly_utm(ce, cn, pl) for pl in pools):
             continue
         rdist = float(np.min(np.hypot(road_pts[:, 0] - ce, road_pts[:, 1] - cn)))
@@ -485,9 +545,9 @@ def constrained_siting_and_cable_audit(
         cost = gen_d + 0.8 * dem_d + rdist * 5.0 + z_bonus
         if cost < best_cost:
             best_cost = cost
-            best = (ce, cn, lbl, rdist)
+            best = (ce, cn, lbl, rdist, edge_d)
 
-    opt_e, opt_n, opt_lbl, opt_rdist = best
+    opt_e, opt_n, opt_lbl, opt_rdist, opt_edge_d = best
     opt_lat, opt_lon = utm36n_to_wgs84(opt_e, opt_n)
 
     site_dem = terr_audit["al_dyar"] if site_filter == "al_dyar" else terr_audit["fifth_settlement_block"]
@@ -495,6 +555,16 @@ def constrained_siting_and_cable_audit(
     c_idx = int(np.argmin(np.abs(np.array(site_dem["lons"]) - opt_lon)))
     dem_elev = float(site_dem["grid_elevations"][r_idx][c_idx])
     dem_slope = float(site_dem["grid_slopes_deg"][r_idx][c_idx])
+    dem_source = "Copernicus DEM grid fallback"
+    try:
+        dem_url = f"https://api.open-meteo.com/v1/elevation?latitude={opt_lat:.6f}&longitude={opt_lon:.6f}"
+        req = urllib.request.Request(dem_url, headers={"User-Agent": "RoofPooling-GIW26/2.0"})
+        dem_resp = json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8"))
+        if dem_resp.get("elevation"):
+            dem_elev = round(float(dem_resp["elevation"][0]), 1)
+            dem_source = "Copernicus DEM (exact hub query)"
+    except Exception:
+        pass
 
     def run_feeder_math(hub_e, hub_n):
         feeders = []
@@ -581,7 +651,9 @@ def constrained_siting_and_cable_audit(
             "utm_n": round(opt_n, 2),
             "zone_label": opt_lbl,
             "road_dist_m": round(opt_rdist, 1),
+            "min_building_edge_clearance_m": round(opt_edge_d, 2),
             "dem_elev_m_asl": dem_elev,
+            "dem_elev_source": dem_source,
             "dem_slope_deg": dem_slope,
             "slope_pass_le_5deg": dem_slope <= 5.0,
         },
@@ -629,6 +701,8 @@ def main():
     ad_fc = json.load(open(os.path.join(ROLE2_DIR, "role2_al_dyar_scored.geojson"), encoding="utf-8"))["features"]
     fs_fc = json.load(open(os.path.join(ROLE2_DIR, "role2_fifth_settlement_scored.geojson"), encoding="utf-8"))["features"]
     fs3_fc = json.load(open(os.path.join(ROLE2_DIR, "role2_fifth_settlement_3blocks_scored.geojson"), encoding="utf-8"))["features"]
+    ad_utm_fc = json.load(open(os.path.join(ROLE1_DIR, "al_dyar_gba_3d_utm36n.geojson"), encoding="utf-8"))["features"]
+    fs_utm_fc = json.load(open(os.path.join(ROLE1_DIR, "fifth_settlement_gba_3d_utm36n.geojson"), encoding="utf-8"))["features"]
     roads = json.load(open(os.path.join(ROLE1_DIR, "roads_utm36n.geojson"), encoding="utf-8"))["features"]
     zones = json.load(open(os.path.join(ROLE1_DIR, "open_parking_zones_utm36n.geojson"), encoding="utf-8"))["features"]
     terr = json.load(open(os.path.join(ROLE1_DIR, "terrain_elevation_slope_audit.json"), encoding="utf-8"))
@@ -671,16 +745,20 @@ def main():
 
     # 8,760-Hour BESS Water-Filling Dispatch
     print("\n=== RUNNING 8,760-HOUR WATER-FILLING LFP DISPATCH ===")
-    pv_1h = 8.0 * p_norm * (1.0 - solo_p["annual_shading_loss_pct"] / 100.0)
-    ld_1h = synthesize_cairo_load_8760(hours_eet, t2m_c, 11500.0, jitter_seed=11)
-    disp_1h = simulate_bess_8760(pv_1h, ld_1h, t2m_c, hours_eet, 10.0, liquid_cooled=False)
+    solo_kwp = float(solo_p["kwp_potential"])  # 4.8 kWp actual GBA usable roof on Building #1548345
+    pv_1h = solo_kwp * p_norm * (1.0 - solo_p["annual_shading_loss_pct"] / 100.0)
+    ld_1h = synthesize_cairo_load_8760(hours_eet, t2m_c, 7200.0, jitter_seed=11)
+    disp_1h = simulate_bess_8760(pv_1h, ld_1h, t2m_c, hours_eet, 5.0, liquid_cooled=False)
+    disp_1h["kwp_installed"] = solo_kwp
 
+    kwp_3h = round(sum(b["kwp_potential"] for b in three_pooled), 1)
     pv_3h = sum(b["kwp_potential"] * p_norm * (1.0 - b["annual_shading_loss_pct"] / 100.0) for b in three_pooled)
     ld_3h = synthesize_cairo_load_8760(hours_eet, t2m_c, 72000.0)
     disp_3h = simulate_bess_8760(pv_3h, ld_3h, t2m_c, hours_eet, 40.0, liquid_cooled=True)
+    disp_3h["kwp_installed"] = kwp_3h
 
     ten_pv_sum_solo = sum(b["kwp_potential"] for b in ten_bldgs)
-    ten_pooled_kwp = sum(b["kwp_potential"] for b in ten_pooled)
+    ten_pooled_kwp = round(sum(b["kwp_potential"] for b in ten_pooled), 1)
     solo10_tot_pv = np.zeros(8760)
     solo10_tot_ld = np.zeros(8760)
     solo10_imp = np.zeros(8760)
@@ -702,48 +780,51 @@ def main():
 
     pv_10p = sum(b["kwp_potential"] * p_norm * (1.0 - b["annual_shading_loss_pct"] / 100.0) for b in ten_pooled)
     disp_10p = simulate_bess_8760(pv_10p, solo10_tot_ld, t2m_c, hours_eet, 120.0, liquid_cooled=True)
+    disp_10p["kwp_installed"] = ten_pooled_kwp
 
     pv_ad = sum(b["kwp_potential"] * p_norm * (1.0 - b["annual_shading_loss_pct"] / 100.0) for b in ad_pooled_compact)
     ld_ad = synthesize_cairo_load_8760(hours_eet, t2m_c, 1_150_000.0)
     disp_ad_liq = simulate_bess_8760(pv_ad, ld_ad, t2m_c, hours_eet, 490.0, liquid_cooled=True)
+    disp_ad_liq["kwp_installed"] = kwp_ad_compact
     disp_ad_air = simulate_bess_8760(pv_ad, ld_ad, t2m_c, hours_eet, 490.0, liquid_cooled=False)
+    disp_ad_air["kwp_installed"] = kwp_ad_compact
     ad_rep_days = extract_representative_days(disp_ad_liq["_arrays"], months_eet, hours_eet)
 
     for tag, res in [
-        ("1_house (8kWp/10kWh)", disp_1h),
-        ("3_houses (40.8kWp/40kWh)", disp_3h),
-        ("10_cluster (119.4kWp/120kWh)", disp_10p),
+        (f"1_house ({solo_kwp}kWp/5kWh)", disp_1h),
+        (f"3_houses ({kwp_3h}kWp/40kWh)", disp_3h),
+        (f"10_cluster ({ten_pooled_kwp}kWp/120kWh)", disp_10p),
         (f"al_dyar_liquid ({kwp_ad_compact}kWp/490kWh)", disp_ad_liq),
         ("al_dyar_air_counterfactual", disp_ad_air),
     ]:
-        print(f"  {tag}: PV={res['pv_annual_kwh']:,.0f} | SCR={res['scr_pct']}% | SSR={res['ssr_pct']}% | Peak_kW: {res['evening_peak_grid_kw_baseline']}->{res['evening_peak_grid_kw_after_bess']} (-{res['peak_kw_shave_pct']}%) | EvShave={res['evening_kwh_shave_pct']}% | EFC={res['efc_per_yr']} | Tmax={res['max_cell_temp_c']}C | Life={res['est_battery_life_yrs']}y | Res={res['ac_balance_residual_kwh']}")
+        print(f"  {tag}: PV={res['pv_annual_kwh']:,.0f} | SCR={res['scr_pct']}% | SSR={res['ssr_pct']}% | Peak_kW: {res['evening_peak_grid_kw_baseline']}->{res['evening_peak_grid_kw_after_bess']} (-{res['peak_kw_shave_pct']}%) | EvShave={res['evening_kwh_shave_pct']}% | EFC={res['efc_per_yr']} | Tmax={res['max_cell_temp_c']}C (ext {res['extreme_cell_temp_c']}C) | Life={res['est_battery_life_yrs']}y | Res={res['ac_balance_residual_kwh']}")
     print(f"  10-Building Load Diversity Coincidence Gain: non-coincident sum={solo10_sum_individual_peaks:.1f} kW vs coincident={coincident_peak_10:.1f} kW (-{diversity_gain_pct:.1f}% peak kW + 150->120 kWh shared BESS)")
 
     # Constrained Siting & IEC 60364 Cable Audit (Compact vs Naive Scattered)
     print("\n=== CONSTRAINED WEBER SITING & IEC 60364 CABLE AUDIT ===")
-    siting_3h = constrained_siting_and_cable_audit("3_houses", three_pooled, three_bldgs, three_bldgs, "fifth_settlement", roads, zones, terr, p_norm)
-    siting_10p = constrained_siting_and_cable_audit("10_cluster", ten_pooled, ten_bldgs, ten_bldgs, "fifth_settlement", roads, zones, terr, p_norm)
-    siting_ad_naive = constrained_siting_and_cable_audit("al_dyar_naive_scattered_baseline", ad_pooled_naive, ad_props, ad_props, "al_dyar", roads, zones, terr, p_norm)
+    siting_3h = constrained_siting_and_cable_audit("3_houses", three_pooled, three_bldgs, three_bldgs, "fifth_settlement", roads, zones, terr, p_norm, all_bldg_polys=fs_utm_fc)
+    siting_10p = constrained_siting_and_cable_audit("10_cluster", ten_pooled, ten_bldgs, ten_bldgs, "fifth_settlement", roads, zones, terr, p_norm, all_bldg_polys=fs_utm_fc)
+    siting_ad_naive = constrained_siting_and_cable_audit("al_dyar_naive_scattered_baseline", ad_pooled_naive, ad_props, ad_props, "al_dyar", roads, zones, terr, p_norm, all_bldg_polys=ad_utm_fc)
 
     # For Compact Zone-1 Cluster: Phase-1 subscribing off-taker pool = 90 nearest neighbors around cluster centroid
     cx_ad = float(np.mean([p["utm_e"] for p in ad_pooled_compact]))
     cy_ad = float(np.mean([p["utm_n"] for p in ad_pooled_compact]))
     ad_phase1_offtakers = sorted(ad_props, key=lambda p: math.hypot(p["utm_e"] - cx_ad, p["utm_n"] - cy_ad))[:90]
-    siting_ad = constrained_siting_and_cable_audit("al_dyar_compound", ad_pooled_compact, ad_props, ad_phase1_offtakers, "al_dyar", roads, zones, terr, p_norm)
+    siting_ad = constrained_siting_and_cable_audit("al_dyar_compound", ad_pooled_compact, ad_props, ad_phase1_offtakers, "al_dyar", roads, zones, terr, p_norm, all_bldg_polys=ad_utm_fc)
 
     # BESS Sizing Sweep (0 to 1,000 kWh on Compact Al Dyar Cluster)
     print("\n=== AL DYAR BESS CAPACITY SWEEP (0 - 1,000 kWh) ===")
     compact_cable_capex = siting_ad["cable_audit"]["total_cable_trench_capex_egp"]
-    sweep = run_bess_sizing_sweep(pv_ad, ld_ad, t2m_c, hours_eet, kwp_ad_compact, compact_cable_capex)
+    sweep, critical_ev_kw = run_bess_sizing_sweep(pv_ad, ld_ad, months_eet, t2m_c, hours_eet, kwp_ad_compact, compact_cable_capex)
     for row in sweep:
-        print(f"  {row['bess_kwh']:4d} kWh -> SCR={row['scr_pct']:5.1f}% | SSR={row['ssr_pct']:4.1f}% | PeakShave={row['peak_kw_shave_pct']:4.1f}% (-{row['peak_kw_shaved']:5.1f}kW) | EvShave={row['evening_kwh_shave_pct']:5.1f}% | Ph1_IRR={row['phase1_zero_export_irr_pct']:4.1f}% | Full_IRR={row['compound_full_irr_pct']:4.1f}%")
+        print(f"  {row['bess_kwh']:4d} kWh -> SCR={row['scr_pct']:5.1f}% | SSR={row['ssr_pct']:4.1f}% | PeakShave={row['peak_kw_shave_pct']:4.1f}% (-{row['peak_kw_shaved']:5.1f}kW) | EvShave={row['evening_kwh_shave_pct']:5.1f}% | Ph1_IRR={row['phase1_zero_export_irr_pct']:4.1f}% | Full_IRR={row['compound_full_irr_pct']:4.1f}% | Backup={row['backup_autonomy_hrs']}h")
 
     def clean_dict(d):
         return {k: v for k, v in d.items() if k != "_arrays"}
 
     dispatch_out = {
         "owner": "Mark Fahim (Lead) & Ahmed Fouad (Contributor)",
-        "dispatch_strategy": "Smart Water-Filling Evening Peak-Shaving EMS (17:00-23:00 EET bisection cap)",
+        "dispatch_strategy": "Smart Water-Filling Evening Peak-Shaving EMS (15:00-23:00 EET bisection cap)",
         "lfp_parameters": {
             "round_trip_efficiency_pct": 92.0,
             "soc_window_pct": [10.0, 95.0],
@@ -770,7 +851,7 @@ def main():
         "al_dyar_representative_24h_days": ad_rep_days,
     }
     json.dump(dispatch_out, open(os.path.join(ROLE2_DIR, "role2_stage2_bess_dispatch_8760.json"), "w", encoding="utf-8"), indent=2)
-    json.dump({"al_dyar_kwp": kwp_ad_compact, "compact_hosts": len(ad_pooled_compact), "sweep": sweep}, open(os.path.join(ROLE2_DIR, "role2_bess_sizing_sweep.json"), "w", encoding="utf-8"), indent=2)
+    json.dump({"al_dyar_kwp": kwp_ad_compact, "compact_hosts": len(ad_pooled_compact), "critical_evening_load_kw": critical_ev_kw, "sweep": sweep}, open(os.path.join(ROLE2_DIR, "role2_bess_sizing_sweep.json"), "w", encoding="utf-8"), indent=2)
 
     cable_out = {
         "iec_standard": "IEC 60364-5-52 Low Voltage <= 3.0% Voltage Drop (3-phase 400V XLPE Al @ 60C)",

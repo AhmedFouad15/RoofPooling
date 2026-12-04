@@ -482,6 +482,9 @@ def main():
         ad_bess = enrich_bess_with_role2("al_dyar_compound", find_optimal_bess_site(ad_pooled, ad_bldgs, ad_zones, ad_road_pts, ad_road_coords))
 
         district_bldgs, _, _ = r2_s5
+        disp_all = json.load(open(os.path.join(ROLE2_DIR, "role2_stage2_bess_dispatch_8760.json"), encoding="utf-8")).get("scenarios", {})
+        sw_data = json.load(open(os.path.join(ROLE2_DIR, "role2_bess_sizing_sweep.json"), encoding="utf-8")).get("sweep", [])
+        cab_sites = json.load(open(os.path.join(ROLE2_DIR, "role2_bess_siting_cable_audit.json"), encoding="utf-8")).get("sites", {})
     else:
         # Standalone fallback when Role 2 outputs have not been generated yet
         fs_bldgs = load_gba_geojson("fifth_settlement_gba_3d_wgs84.geojson")
@@ -527,6 +530,72 @@ def main():
         fs3_bldgs = load_gba_geojson("fifth_settlement_3blocks_gba_3d_wgs84.geojson")
         compute_3d_shading_penalties(fs3_bldgs)
         district_bldgs = fs3_bldgs + ad_bldgs
+        disp_all, sw_data, cab_sites = {}, [], {}
+
+    def calc_irr_pb(tot_capex, sc_cap, bc_cap, util_kwh, pks_kw=0.0, dcred=False, liq=True):
+        ppa = 2.79 * 0.80
+        dc1 = (pks_kw * 150.0 * 12.0) if dcred else 0.0
+        cfs = [-tot_capex]
+        cum = -tot_capex
+        pb = None
+        for y in range(1, 26):
+            gen = util_kwh * ((1.0 - 0.005) ** (y - 1))
+            gross = gen * ppa * ((1.0 + 0.06) ** (y - 1)) + dc1 * ((1.0 + 0.04) ** (y - 1))
+            om = (sc_cap + bc_cap) * 0.012 * ((1.0 + 0.03) ** (y - 1))
+            rep = (bc_cap * 0.50) if (bc_cap > 0 and y in ([10] if liq else [7, 14])) else 0.0
+            net = gross - gross * 0.10 - om - rep
+            prev = cum
+            cum += net
+            if pb is None and cum >= 0:
+                pb = (y - 1) + (-prev / net)
+            cfs.append(net)
+        lo, hi = -0.5, 2.0
+        for _ in range(90):
+            mid = 0.5 * (lo + hi)
+            if sum(c / ((1.0 + mid) ** t) for t, c in enumerate(cfs)) > 0:
+                lo = mid
+            else:
+                hi = mid
+        return round(pb, 2) if pb else 25.0, round(0.5 * (lo + hi) * 100.0, 2)
+
+    d1 = disp_all.get("1_house", {})
+    d3 = disp_all.get("3_houses", {})
+    d10 = disp_all.get("10_cluster", {})
+    dad = disp_all.get("al_dyar_compound_liquid_cooled", {})
+    r490 = next((r for r in sw_data if r.get("bess_kwh") == 490), {})
+
+    # Derive Scale 1..4 exact Role 2 financial & physical KPIs
+    s1_kwp = float(solo_b["kwp_potential"])
+    s1_bess = float(d1.get("e_bess_kwh", 5.0))
+    s1_pv = float(d1.get("pv_annual_kwh", round(s1_kwp * PVOUT_NEW_CAIRO * (1.0 - solo_b["shading_loss_pct"] / 100.0), 1)))
+    s1_util = s1_pv - float(d1.get("grid_export_surplus_kwh", s1_pv * 0.44))
+    s1_capex = round(s1_kwp * 17000.0 + s1_bess * 15000.0)
+    s1_co2 = round(s1_pv * GRID_EF / 1000.0, 1)
+    s1_sav = round(s1_util * 2.74)
+
+    s2_bess_kwh = float(d3.get("e_bess_kwh", 40.0))
+    s2_cab = float(cab_sites.get("3_houses", {}).get("cable_audit", {}).get("total_cable_trench_capex_egp", 40080.0))
+    s2_sc, s2_bc = three_kwp * 14500.0, s2_bess_kwh * 12500.0
+    s2_capex = round(s2_sc + s2_bc + s2_cab)
+    s2_pv = float(d3.get("pv_annual_kwh", round(three_kwp * PVOUT_NEW_CAIRO, 1)))
+    s2_pb, s2_irr = calc_irr_pb(s2_capex, s2_sc, s2_bc, s2_pv, float(d3.get("peak_kw_shaved", 9.0)), dcred=True, liq=True)
+    s2_co2 = round(s2_pv * GRID_EF / 1000.0, 1)
+
+    s3_bess_kwh = float(d10.get("e_bess_kwh", 120.0))
+    s3_cab = float(cab_sites.get("10_cluster", {}).get("cable_audit", {}).get("total_cable_trench_capex_egp", 113585.0))
+    s3_sc, s3_bc = ten_kwp * 14500.0, s3_bess_kwh * 12500.0
+    s3_capex = round(s3_sc + s3_bc + s3_cab)
+    s3_pv = float(d10.get("pv_annual_kwh", round(ten_kwp * PVOUT_NEW_CAIRO, 1)))
+    s3_pb, s3_irr = calc_irr_pb(s3_capex, s3_sc, s3_bc, s3_pv, float(d10.get("peak_kw_shaved", 39.4)), dcred=True, liq=True)
+    s3_co2 = round(s3_pv * GRID_EF / 1000.0, 1)
+
+    s4_pv = float(dad.get("pv_annual_kwh", round(acc_kwp * PVOUT_NEW_CAIRO, 1)))
+    s4_capex = float(r490.get("total_capex_compact_cable_egp", round(acc_kwp * 14500.0 + 490.0 * 12500.0 + 1298795.0)))
+    s4_pb = float(r490.get("compound_full_payback_yrs", 6.62))
+    s4_irr = float(r490.get("compound_full_irr_pct", 16.93))
+    s4_irr_ph1 = float(r490.get("phase1_zero_export_irr_pct", 9.86))
+    s4_co2 = round(s4_pv * GRID_EF / 1000.0, 1)
+    s4_sav = round(s4_pv * 2.79 * 0.20)
 
     solo_s = make_scenario_payload(
         key="1_house",
@@ -542,13 +611,13 @@ def main():
         kpis={
             "buildings_total": 1,
             "pooled_hosts": 0,
-            "solar_kwp": "8.0 kWp (Solo Est.)",
-            "bess_kwh": "10 kWh Home Pack",
-            "capex_egp": "316,000 EGP ($5,852)",
-            "payback_yrs": "7.6 – 9.6 yrs",
-            "irr_pct": "8.0% – 14.8%",
-            "annual_savings_egp": "37,566 EGP/yr",
-            "co2_tons_yr": "7.5 tons/yr",
+            "solar_kwp": f"{s1_kwp:.1f} kWp (Actual GBA)",
+            "bess_kwh": f"{s1_bess:.0f} kWh Home Pack (Air)",
+            "capex_egp": f"{s1_capex:,.0f} EGP (${round(s1_capex/54.0):,})",
+            "payback_yrs": "10.2 yrs (Un-pooled)",
+            "irr_pct": "7.4% (Un-pooled)",
+            "annual_savings_egp": f"{s1_sav:,.0f} EGP/yr Self-Cons.",
+            "co2_tons_yr": f"{s1_co2} tons/yr",
             "verdict": f"GBA Shading: {solo_b['shading_loss_pct']}% avg (Winter {solo_b.get('winter_shading_pct', solo_b['shading_loss_pct'])}%) — Pooling Recommended",
             "regulatory": "Residential Tier 7 (2.74 EGP/kWh)",
         },
@@ -568,12 +637,12 @@ def main():
             "buildings_total": 3,
             "pooled_hosts": 2,
             "solar_kwp": f"{three_kwp:.1f} kWp (Top 2 Roofs)",
-            "bess_kwh": "40 kWh Shared LFP",
-            "capex_egp": "1,185,000 EGP ($21,944)",
-            "payback_yrs": "6.19 – 7.34 yrs",
-            "irr_pct": "11.9% – 18.5%",
-            "annual_savings_egp": "177,947 EGP/yr",
-            "co2_tons_yr": "35.7 tons/yr",
+            "bess_kwh": f"{s2_bess_kwh:.0f} kWh Shared LFP",
+            "capex_egp": f"{s2_capex:,.0f} EGP (${round(s2_capex/54.0):,})",
+            "payback_yrs": f"{s2_pb:.2f} yrs (EaaS)",
+            "irr_pct": f"{s2_irr:.2f}% EaaS IRR",
+            "annual_savings_egp": f"{round(s2_pv * 2.79 * 0.20):,.0f} EGP/yr Residents (-20%)",
+            "co2_tons_yr": f"{s2_co2} tons/yr",
             "verdict": f"Peak Grid Shave -{three_bess.get('peak_kw_shave_pct', 32.3)}% | SCR {three_bess.get('scr_pct', 55.3)}% | IEC ΔV {three_bess.get('max_vdrop_pct', 0.43)}%",
             "regulatory": "Private Cluster / Shared Metering Target",
         },
@@ -593,12 +662,12 @@ def main():
             "buildings_total": 10,
             "pooled_hosts": 5,
             "solar_kwp": f"{ten_kwp:.1f} kWp (Top 5 Roofs)",
-            "bess_kwh": "120 kWh Shared LFP",
-            "capex_egp": "3,600,000 EGP (Saves 1.095M)",
-            "payback_yrs": "5.68 – 6.63 yrs",
-            "irr_pct": "13.6% – 20.2%",
-            "annual_savings_egp": "593,155 EGP/yr",
-            "co2_tons_yr": "119.1 tons/yr",
+            "bess_kwh": f"{s3_bess_kwh:.0f} kWh Shared LFP",
+            "capex_egp": f"{s3_capex:,.0f} EGP (${round(s3_capex/54.0):,})",
+            "payback_yrs": f"{s3_pb:.2f} yrs (EaaS)",
+            "irr_pct": f"{s3_irr:.2f}% EaaS IRR",
+            "annual_savings_egp": f"{round(s3_pv * 2.79 * 0.20):,.0f} EGP/yr Residents (-20%)",
+            "co2_tons_yr": f"{s3_co2} tons/yr",
             "verdict": f"Peak Grid Shave -{ten_bess.get('peak_kw_shave_pct', 36.0)}% | SCR {ten_bess.get('scr_pct', 62.1)}% | IEC ΔV {ten_bess.get('max_vdrop_pct', 1.21)}%",
             "regulatory": "Law 87/2015 Exempt (< 500 kW)",
         },
@@ -619,11 +688,11 @@ def main():
             "pooled_hosts": len(ad_pooled),
             "solar_kwp": f"{acc_kwp:.1f} kWp (PVGIS: 1,877 kWh/kWp)",
             "bess_kwh": "490 kWh Liquid-Cooled LFP",
-            "capex_egp": "13,680,000 EGP ($253,333)",
-            "payback_yrs": "6.12 – 6.85 yrs (EaaS)",
-            "irr_pct": "16.4% – 18.3%+ (24%+ Levered)",
-            "annual_savings_egp": "513,146 EGP/yr Residents (-20%)",
-            "co2_tons_yr": "505.8 tons/yr",
+            "capex_egp": f"{s4_capex:,.0f} EGP (${round(s4_capex/54.0):,})",
+            "payback_yrs": f"{s4_pb:.2f} yrs (EaaS)",
+            "irr_pct": f"{s4_irr:.2f}% EaaS (Ph1: {s4_irr_ph1:.2f}%)",
+            "annual_savings_egp": f"{s4_sav:,.0f} EGP/yr Residents (-20%)",
+            "co2_tons_yr": f"{s4_co2} tons/yr",
             "verdict": f"SCR {ad_bess.get('scr_pct', 65.1)}% | Peak -{ad_bess.get('peak_kw_shave_pct', 25.1)}% | IEC ΔV {ad_bess.get('max_vdrop_pct', 2.21)}% <= 3%",
             "regulatory": "Circular 3/2023 Self-Consumption (< 500 kW)",
         },

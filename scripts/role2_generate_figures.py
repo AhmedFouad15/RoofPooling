@@ -172,7 +172,6 @@ def make_fig2_dispatch_profiles():
         ax.set_title(title, fontsize=9.3, fontweight="bold", color=PAL["text"], pad=9)
 
     h1, l1 = axes[0].get_legend_handles_labels()
-    h2, l2 = axes[0].get_shared_x_axes() and [], []
     # Build shared bottom legend cleanly
     axt0_h, axt0_l = [], []
     for ch in axes[0].figure.axes:
@@ -230,8 +229,8 @@ def make_fig3_sizing_and_thermal():
     tcell_liq = np.minimum(31.5, np.maximum(22.0, 24.0 + 0.22 * np.maximum(0.0, amb - 20.0)))
     derate_air = np.where(tcell_air > 45.0, np.maximum(60.0, 100.0 - 3.5 * (tcell_air - 45.0)), 100.0)
 
-    ax2.plot(amb, tcell_air, color=PAL["soft_red"], lw=2.2, label="Air-Cooled LFP Cell Temp (max 49.3°C in '23)")
-    ax2.plot(amb, tcell_liq, color=PAL["emerald"], lw=2.4, label="Liquid-Cooled LFP Cell Temp (<= 29.8°C)")
+    ax2.plot(amb, tcell_air, color=PAL["soft_red"], lw=2.2, label="Air-Cooled LFP Cell Temp (49.3°C '23 / 54.0°C ext.)")
+    ax2.plot(amb, tcell_liq, color=PAL["emerald"], lw=2.4, label="Liquid-Cooled LFP Cell Temp (28.6°C '23 / 29.6°C ext.)")
     ax2.axhline(45.0, color=PAL["amber"], linestyle="--", lw=1.4, label="BMS Thermal Derating Limit (45.0°C)")
     ax2.axvline(45.49, color=PAL["accent"], linestyle=":", lw=1.6, label="NASA Jun '24 Extreme (45.49°C Ambient)")
     ax2.fill_between(amb, 45.0, tcell_air, where=(tcell_air > 45.0), color=PAL["soft_red"], alpha=0.14)
