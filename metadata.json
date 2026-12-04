@@ -1,0 +1,5 @@
+{
+  "name": "Roof Pooling — New Cairo 3D Solar & BESS Optimizer",
+  "description": "3D geospatial optimization and Energy-as-a-Service (EaaS) interactive dashboard for rooftop solar pooling and shared LFP battery siting in New Cairo.",
+  "requestFramePermissions": []
+}

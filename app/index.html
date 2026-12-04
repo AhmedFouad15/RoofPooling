@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roof Pooling — 3D Geospatial Solar & BESS Optimizer (New Cairo)</title>
+  <title>Roof Pooling — New Cairo 3D Solar & BESS Optimizer</title>
+  <meta name="description" content="3D geospatial optimization and Energy-as-a-Service (EaaS) interactive dashboard for rooftop solar pooling and shared LFP battery siting in New Cairo." />
+  <meta property="og:title" content="Roof Pooling — New Cairo 3D Solar & BESS Optimizer" />
+  <meta property="og:description" content="3D geospatial optimization and Energy-as-a-Service (EaaS) interactive dashboard for rooftop solar pooling and shared LFP battery siting in New Cairo." />
   <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
   <script src="https://unpkg.com/deck.gl@8.9.35/dist.min.js"></script>
@@ -657,9 +660,9 @@
         layers.push(new deck.ScatterplotLayer({
           id: 'bess-halo',
           data: [scenario.bess],
-          getPosition: d => [d.lon, d.lat],
-          getRadius: scenario.key === 'al_dyar_compound' ? 38 : 16,
-          getFillColor: [245, 158, 11, 65],
+          getPosition: d => [d.lon, d.lat, 0],
+          getRadius: scenario.key === 'al_dyar_compound' ? 13 : 8.5,
+          getFillColor: [245, 158, 11, 55],
           getLineColor: [245, 158, 11, 240],
           stroked: true,
           lineWidthMinPixels: 2
@@ -669,11 +672,11 @@
           id: 'bess-column',
           data: [scenario.bess],
           diskResolution: 6,
-          radius: scenario.key === 'al_dyar_compound' ? 14 : 6,
+          radius: scenario.bess.marker_radius_m || (scenario.key === 'al_dyar_compound' ? 6 : 4),
           extruded: true,
           pickable: true,
-          getPosition: d => [d.lon, d.lat],
-          getElevation: scenario.key === 'al_dyar_compound' ? 42 : 24,
+          getPosition: d => [d.lon, d.lat, 0],
+          getElevation: d => d.marker_height_m || (scenario.key === 'al_dyar_compound' ? 9 : 6.5),
           getFillColor: [245, 158, 11, 255],
           onHover: ({ object, x, y }) => {
             const tt = document.getElementById('tooltip');
@@ -681,11 +684,15 @@
               tt.style.display = 'none';
               return;
             }
+            const clr = object.min_building_edge_clearance_m != null
+              ? `${object.min_building_edge_clearance_m} m clear of roofs`
+              : 'Street centerline cleared';
             tt.innerHTML = `
-              <div style="font-weight:700;color:#fbbf24;margin-bottom:4px;">Stage 2 Optimal BESS Hub</div>
-              <div>Site: <b>${object.zone_label}</b> (${object.road_dist_m} m to road)</div>
+              <div style="font-weight:700;color:#fbbf24;margin-bottom:4px;">Shared LFP BESS Hub (Street Centerline)</div>
+              <div>Placement: <b>${object.zone_label}</b> (${object.road_dist_m} m road offset)</div>
+              <div>Building Clearance: <b>${clr}</b></div>
               <div>Copernicus DEM: <b>${object.elev_m_asl} m ASL</b> (${object.slope_deg}° slope &le; 5°)</div>
-              ${object.max_vdrop_pct != null ? `<div>IEC Cable: <b>ΔV ${object.max_vdrop_pct}%</b> | I²R Loss: <b>${object.annual_i2r_loss_pct}%</b> | Trench: <b>${object.shared_street_trench_m} m</b></div>` : ''}
+              ${object.max_vdrop_pct != null ? `<div>IEC Cable: <b>ΔV ${object.max_vdrop_pct}%</b> (&le;3% PASS) | I²R: <b>${object.annual_i2r_loss_pct}%</b> | Trench: <b>${object.shared_street_trench_m} m</b></div>` : ''}
               ${object.scr_pct != null ? `<div>8,760h EMS: SCR <b>${object.scr_pct}%</b> | Peak Shave <b>-${object.peak_kw_shave_pct}%</b> | <b>${object.efc_per_yr}</b> EFC/yr</div>` : ''}
             `;
             positionTooltip(tt, x, y);
@@ -727,10 +734,11 @@
       if (scenario.bess) {
         bessBox.style.display = 'block';
         const b = scenario.bess;
+        const clrTxt = b.min_building_edge_clearance_m != null ? ` • ${b.min_building_edge_clearance_m} m clear of roofs` : '';
         const r2Badge = b.max_vdrop_pct != null
-          ? `<br/><span style="color:#fcd34d;">DEM: ${b.elev_m_asl} m ASL (${b.slope_deg}° slope) • SCR: ${b.scr_pct}% • Peak Shave: -${b.peak_kw_shave_pct}% • IEC ΔV: ${b.max_vdrop_pct}% (&le;3% OK)</span>`
+          ? `<br/><span style="color:#fcd34d;">DEM: ${b.elev_m_asl} m ASL (${b.slope_deg}° slope)${clrTxt} • SCR: ${b.scr_pct}% • Peak: -${b.peak_kw_shave_pct}% • IEC ΔV: ${b.max_vdrop_pct}% (&le;3%)</span>`
           : '';
-        bessBox.innerHTML = `<strong>Stage 2 Optimal BESS Location</strong>${b.zone_label} • ${b.road_dist_m} m to road (min-cable hub)${r2Badge}`;
+        bessBox.innerHTML = `<strong>Stage 2 Optimal BESS Location</strong>${b.zone_label} • ${b.road_dist_m} m road offset${r2Badge}`;
       } else {
         bessBox.style.display = 'none';
       }

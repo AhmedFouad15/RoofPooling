@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100vh;
+    width: 100vw;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #0b111b;
+    color: #f1f5f9;
+    font-family: var(--font-sans);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek range slider for BESS & Bill calculators */
+input[type="range"].rp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  outline: none;
+}
+
+input[type="range"].rp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #10b981;
+  border: 2px solid #0b111b;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].rp-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].rp-slider-amber::-webkit-slider-thumb {
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+}
+
+/* Subtle custom scrollbars for sidebar tabs */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.4);
+}
+
+/* MapLibre controls styling */
+.maplibregl-ctrl-attrib {
+  background: rgba(11, 17, 27, 0.72) !important;
+  color: #94a3b8 !important;
+  font-size: 10px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: #cbd5e1 !important;
+}
+.maplibregl-ctrl-group {
+  background: rgba(15, 23, 36, 0.92) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  backdrop-filter: blur(12px);
+}
+.maplibregl-ctrl-group button {
+  filter: invert(0.88);
+}
+
+/* Animated energy flow dash for How It Works SVG */
+@keyframes rpFlowDash {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.rp-flow-line {
+  stroke-dasharray: 6 6;
+  animation: rpFlowDash 1.1s linear infinite;
+}
+
+.rp-flow-line-slow {
+  stroke-dasharray: 6 6;
+  animation: rpFlowDash 1.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-flow-line,
+  .rp-flow-line-slow {
+    animation: none;
+  }
+}

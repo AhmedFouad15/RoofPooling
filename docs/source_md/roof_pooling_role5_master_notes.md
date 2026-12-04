@@ -31,7 +31,7 @@
 
 ## 2. Empirical New Cairo Pilot Audit (`Al Dyar Compound` & `5th Settlement`)
 
-Run `python scripts/audit_real_pilot.py` to reproduce the initial OSM-footprint (`490 kWp`) baseline below *(subsequently superseded by the full GlobalBuildingAtlas 3D + 108-ray shading + IEC 60364 cable-audited **`493.2 kWp / 490 kWh`** compact cluster in `scripts/role2_bess_stage2.py` at **`14.58M EGP`** CAPEX, **`6.62 yr`** payback, **`16.93%`** EaaS IRR, and **`509.0 tCO₂/yr`**)*:
+Run `python scripts/audit_real_pilot.py` to reproduce the initial OSM-footprint (`490 kWp`) baseline below *(subsequently superseded by the full GlobalBuildingAtlas 3D + 108-ray shading + IEC 60364 cable-audited **`493.2 kWp / 490 kWh`** compact cluster in `scripts/role2_bess_stage2.py` at **`14.55M EGP`** CAPEX, **`6.61 yr`** payback, **`16.96%`** EaaS IRR, and **`509.0 tCO₂/yr`**)*:
 
 * **Live PVGIS v5.3 (`lat=30.005, lon=31.465`, 26° tilt, 14% loss):** `1,876.77 kWh/kWp/yr` (`2,230.36 kWh/m²/yr` GHI)
 * **Al Dyar Compound (`way 251573210`):** `123` buildings (`31,865.5 m²` total roof), `42.23 km` roads, `7` garden/open zones (`22,600 m²`)

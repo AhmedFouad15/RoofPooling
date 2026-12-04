@@ -230,26 +230,28 @@ def compute_3d_shading_penalties(bldgs):
         b["solar_score"] = round((0.65 * sun_score + 0.35 * area_score) * 100.0, 1)
 
 
+DRIVABLE_HIGHWAYS = {
+    "residential", "tertiary", "tertiary_link", "secondary",
+    "secondary_link", "unclassified", "living_street",
+}
+
+
 def find_optimal_bess_site(pooled_bldgs, all_bldgs, candidate_zones, road_pts, road_coords_lonlat=None):
     cx_cluster = sum(b["utm_e"] for b in pooled_bldgs) / len(pooled_bldgs)
     cy_cluster = sum(b["utm_n"] for b in pooled_bldgs) / len(pooled_bldgs)
     bldg_centers = [(b["utm_e"], b["utm_n"], math.sqrt(b["area_m2"] / math.pi) + 6.0) for b in all_bldgs]
 
-    local_candidates = [
-        cz for cz in candidate_zones
-        if math.hypot(cz["utm_e"] - cx_cluster, cz["utm_n"] - cy_cluster) <= 350.0
-    ]
-
+    local_candidates = []
     if road_coords_lonlat:
         for (rlon, rlat), (rue, run) in road_coords_lonlat:
-            if math.hypot(rue - cx_cluster, run - cy_cluster) <= 220.0:
+            if math.hypot(rue - cx_cluster, run - cy_cluster) <= 280.0:
                 local_candidates.append({
                     "lon": rlon,
                     "lat": rlat,
                     "utm_e": rue,
                     "utm_n": run,
                     "area_m2": 100.0,
-                    "label": "Roadside Utility / Setback Pad",
+                    "label": "Street Centerline Hub",
                 })
 
     best = None
@@ -260,14 +262,9 @@ def find_optimal_bess_site(pooled_bldgs, all_bldgs, candidate_zones, road_pts, r
         inside_bldg = any(math.hypot(cx - bx, cy - by) < br for bx, by, br in bldg_centers)
         if inside_bldg:
             continue
-        min_road_d = min(math.hypot(cx - rx, cy - ry) for rx, ry in road_pts) if road_pts else 5.0
-        if min_road_d > 25.0:
-            continue
-
         gen_dist = sum(b["kwp_potential"] * math.hypot(cx - b["utm_e"], cy - b["utm_n"]) for b in pooled_bldgs)
         dem_dist = sum((b["est_demand_kwh"] / 1000.0) * math.hypot(cx - b["utm_e"], cy - b["utm_n"]) for b in all_bldgs)
-        zone_bonus = -1500.0 if "Garden" in cz["label"] or "Parking" in cz["label"] else 0.0
-        total_cost = gen_dist + 0.8 * dem_dist + min_road_d * 5.0 + zone_bonus
+        total_cost = gen_dist + 0.8 * dem_dist
         if total_cost < best_cost:
             best_cost = total_cost
             best = {
@@ -276,7 +273,28 @@ def find_optimal_bess_site(pooled_bldgs, all_bldgs, candidate_zones, road_pts, r
                 "utm_e": cx,
                 "utm_n": cy,
                 "zone_label": cz["label"],
-                "road_dist_m": round(min_road_d, 1),
+                "road_dist_m": 0.0,
+            }
+
+    if best is None and road_coords_lonlat:
+        # Snap to closest drivable street vertex outside buildings instead of cluster centroid
+        valid_roads = sorted(
+            [
+                ((rlon, rlat), (rue, run))
+                for (rlon, rlat), (rue, run) in road_coords_lonlat
+                if not any(math.hypot(rue - bx, run - by) < br for bx, by, br in bldg_centers)
+            ],
+            key=lambda item: math.hypot(item[1][0] - cx_cluster, item[1][1] - cy_cluster),
+        )
+        if valid_roads:
+            (rlon, rlat), (rue, run) = valid_roads[0]
+            best = {
+                "lon": round(rlon, 6),
+                "lat": round(rlat, 6),
+                "utm_e": rue,
+                "utm_n": run,
+                "zone_label": "Street Centerline Hub",
+                "road_dist_m": 0.0,
             }
 
     if best is None:
@@ -304,10 +322,11 @@ def extract_roads_and_zones(elements):
         if "highway" in tags and len(geom) >= 2:
             line = [[pt["lon"], pt["lat"]] for pt in geom]
             road_lines.append(line)
-            for pt in geom:
-                ue, un = wgs84_to_utm36n(pt["lat"], pt["lon"])
-                road_pts.append((ue, un))
-                road_coords_lonlat.append(((pt["lon"], pt["lat"]), (ue, un)))
+            if tags.get("highway") in DRIVABLE_HIGHWAYS:
+                for pt in geom:
+                    ue, un = wgs84_to_utm36n(pt["lat"], pt["lon"])
+                    road_pts.append((ue, un))
+                    road_coords_lonlat.append(((pt["lon"], pt["lat"]), (ue, un)))
         elif tags.get("amenity") == "parking" or tags.get("leisure") == "garden" or tags.get("landuse") == "grass":
             coords = [[pt["lon"], pt["lat"]] for pt in geom]
             lon, lat, area = polygon_centroid_and_area_m2(coords)
@@ -505,7 +524,10 @@ def enrich_bess_with_role2(scenario_key: str, bess_site: dict) -> dict:
                 "utm_e": h["utm_e"],
                 "utm_n": h["utm_n"],
                 "zone_label": h["zone_label"],
+                "placement_mode": h.get("placement_mode", "drivable_street_centerline"),
+                "street_highway_type": h.get("street_highway_type", "residential"),
                 "road_dist_m": h["road_dist_m"],
+                "min_building_edge_clearance_m": h.get("min_building_edge_clearance_m"),
                 "elev_m_asl": h["dem_elev_m_asl"],
                 "slope_deg": h["dem_slope_deg"],
                 "max_vdrop_pct": ca["max_vdrop_pct"],
@@ -513,6 +535,8 @@ def enrich_bess_with_role2(scenario_key: str, bess_site: dict) -> dict:
                 "shared_street_trench_m": ca["shared_street_trench_m"],
                 "total_conductor_m": ca["total_conductor_m"],
                 "feeders": feeders_wgs,
+                "marker_radius_m": 6.0 if scenario_key == "al_dyar_compound" else 4.0,
+                "marker_height_m": 9.0 if scenario_key == "al_dyar_compound" else 6.5,
             }
     if os.path.exists(disp_p):
         dmap = json.load(open(disp_p, "r", encoding="utf-8")).get("scenarios", {})

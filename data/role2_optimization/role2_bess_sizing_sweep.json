@@ -12,11 +12,11 @@
       "evening_kwh_shave_pct": 0.0,
       "backup_autonomy_hrs": 0.0,
       "efc_per_yr": 0.0,
-      "total_capex_compact_cable_egp": 8450195.0,
-      "phase1_zero_export_payback_yrs": 8.43,
-      "phase1_zero_export_irr_pct": 13.71,
-      "compound_full_payback_yrs": 4.34,
-      "compound_full_irr_pct": 26.33
+      "total_capex_compact_cable_egp": 8429110.0,
+      "phase1_zero_export_payback_yrs": 8.41,
+      "phase1_zero_export_irr_pct": 13.75,
+      "compound_full_payback_yrs": 4.33,
+      "compound_full_irr_pct": 26.38
     },
     {
       "bess_kwh": 100,
@@ -27,11 +27,11 @@
       "evening_kwh_shave_pct": 5.9,
       "backup_autonomy_hrs": 0.6,
       "efc_per_yr": 312.0,
-      "total_capex_compact_cable_egp": 9700195.0,
-      "phase1_zero_export_payback_yrs": 8.96,
-      "phase1_zero_export_irr_pct": 12.6,
-      "compound_full_payback_yrs": 4.81,
-      "compound_full_irr_pct": 23.75
+      "total_capex_compact_cable_egp": 9679110.0,
+      "phase1_zero_export_payback_yrs": 8.94,
+      "phase1_zero_export_irr_pct": 12.62,
+      "compound_full_payback_yrs": 4.8,
+      "compound_full_irr_pct": 23.79
     },
     {
       "bess_kwh": 200,
@@ -42,11 +42,11 @@
       "evening_kwh_shave_pct": 11.9,
       "backup_autonomy_hrs": 1.2,
       "efc_per_yr": 311.4,
-      "total_capex_compact_cable_egp": 10950195.0,
-      "phase1_zero_export_payback_yrs": 10.23,
-      "phase1_zero_export_irr_pct": 11.7,
-      "compound_full_payback_yrs": 5.29,
-      "compound_full_irr_pct": 21.55
+      "total_capex_compact_cable_egp": 10929110.0,
+      "phase1_zero_export_payback_yrs": 10.22,
+      "phase1_zero_export_irr_pct": 11.72,
+      "compound_full_payback_yrs": 5.28,
+      "compound_full_irr_pct": 21.58
     },
     {
       "bess_kwh": 300,
@@ -57,11 +57,11 @@
       "evening_kwh_shave_pct": 17.8,
       "backup_autonomy_hrs": 1.81,
       "efc_per_yr": 310.7,
-      "total_capex_compact_cable_egp": 12200195.0,
-      "phase1_zero_export_payback_yrs": 10.94,
-      "phase1_zero_export_irr_pct": 10.96,
-      "compound_full_payback_yrs": 5.76,
-      "compound_full_irr_pct": 19.72
+      "total_capex_compact_cable_egp": 12179110.0,
+      "phase1_zero_export_payback_yrs": 10.93,
+      "phase1_zero_export_irr_pct": 10.98,
+      "compound_full_payback_yrs": 5.75,
+      "compound_full_irr_pct": 19.75
     },
     {
       "bess_kwh": 400,
@@ -72,11 +72,11 @@
       "evening_kwh_shave_pct": 23.7,
       "backup_autonomy_hrs": 2.41,
       "efc_per_yr": 309.7,
-      "total_capex_compact_cable_egp": 13450195.0,
-      "phase1_zero_export_payback_yrs": 11.55,
-      "phase1_zero_export_irr_pct": 10.34,
+      "total_capex_compact_cable_egp": 13429110.0,
+      "phase1_zero_export_payback_yrs": 11.54,
+      "phase1_zero_export_irr_pct": 10.36,
       "compound_full_payback_yrs": 6.21,
-      "compound_full_irr_pct": 18.17
+      "compound_full_irr_pct": 18.2
     },
     {
       "bess_kwh": 490,
@@ -87,11 +87,11 @@
       "evening_kwh_shave_pct": 28.9,
       "backup_autonomy_hrs": 2.95,
       "efc_per_yr": 308.5,
-      "total_capex_compact_cable_egp": 14575195.0,
-      "phase1_zero_export_payback_yrs": 12.05,
-      "phase1_zero_export_irr_pct": 9.86,
-      "compound_full_payback_yrs": 6.62,
-      "compound_full_irr_pct": 16.93
+      "total_capex_compact_cable_egp": 14554110.0,
+      "phase1_zero_export_payback_yrs": 12.04,
+      "phase1_zero_export_irr_pct": 9.87,
+      "compound_full_payback_yrs": 6.61,
+      "compound_full_irr_pct": 16.96
     },
     {
       "bess_kwh": 600,
@@ -102,11 +102,11 @@
       "evening_kwh_shave_pct": 35.2,
       "backup_autonomy_hrs": 3.61,
       "efc_per_yr": 307.1,
-      "total_capex_compact_cable_egp": 15950195.0,
-      "phase1_zero_export_payback_yrs": 12.58,
-      "phase1_zero_export_irr_pct": 9.34,
+      "total_capex_compact_cable_egp": 15929110.0,
+      "phase1_zero_export_payback_yrs": 12.57,
+      "phase1_zero_export_irr_pct": 9.35,
       "compound_full_payback_yrs": 7.16,
-      "compound_full_irr_pct": 15.49
+      "compound_full_irr_pct": 15.5
     },
     {
       "bess_kwh": 750,
@@ -117,11 +117,11 @@
       "evening_kwh_shave_pct": 43.5,
       "backup_autonomy_hrs": 4.52,
       "efc_per_yr": 304.6,
-      "total_capex_compact_cable_egp": 17825195.0,
-      "phase1_zero_export_payback_yrs": 13.23,
-      "phase1_zero_export_irr_pct": 8.73,
-      "compound_full_payback_yrs": 7.93,
-      "compound_full_irr_pct": 13.73
+      "total_capex_compact_cable_egp": 17804110.0,
+      "phase1_zero_export_payback_yrs": 13.22,
+      "phase1_zero_export_irr_pct": 8.75,
+      "compound_full_payback_yrs": 7.92,
+      "compound_full_irr_pct": 13.75
     },
     {
       "bess_kwh": 1000,
@@ -132,11 +132,11 @@
       "evening_kwh_shave_pct": 56.8,
       "backup_autonomy_hrs": 6.02,
       "efc_per_yr": 300.2,
-      "total_capex_compact_cable_egp": 20950195.0,
-      "phase1_zero_export_payback_yrs": 14.14,
-      "phase1_zero_export_irr_pct": 7.91,
+      "total_capex_compact_cable_egp": 20929110.0,
+      "phase1_zero_export_payback_yrs": 14.13,
+      "phase1_zero_export_irr_pct": 7.92,
       "compound_full_payback_yrs": 11.19,
-      "compound_full_irr_pct": 11.37
+      "compound_full_irr_pct": 11.38
     }
   ]
 }

@@ -456,6 +456,12 @@ def utm36n_to_wgs84(easting: float, northing: float):
     return math.degrees(lat), math.degrees(lon)
 
 
+DRIVABLE_HIGHWAYS = {
+    "residential", "tertiary", "tertiary_link", "secondary",
+    "secondary_link", "unclassified", "living_street",
+}
+
+
 def constrained_siting_and_cable_audit(
     scenario_key: str,
     pooled_props,
@@ -468,12 +474,29 @@ def constrained_siting_and_cable_audit(
     p_norm_1kwp_arr,
     all_bldg_polys=None,
 ):
-    site_roads = [r["geometry"]["coordinates"] for r in road_feats if r["properties"]["site"] == site_filter]
-    road_pts = np.array([pt for line in site_roads for pt in line], dtype=float)
+    drivable_roads = [
+        r for r in road_feats
+        if r["properties"]["site"] == site_filter
+        and r["properties"].get("highway") in DRIVABLE_HIGHWAYS
+    ]
+    road_pts = np.array([pt for r in drivable_roads for pt in r["geometry"]["coordinates"]], dtype=float)
+
+    # Densify drivable street centerlines at <= 12 m spacing so hubs snap mid-street cleanly
+    dense_street_cands = []
+    for r in drivable_roads:
+        hw = r["properties"].get("highway", "residential")
+        coords = r["geometry"]["coordinates"]
+        for i in range(len(coords) - 1):
+            x0, y0 = float(coords[i][0]), float(coords[i][1])
+            x1, y1 = float(coords[i + 1][0]), float(coords[i + 1][1])
+            seg_len = math.hypot(x1 - x0, y1 - y0)
+            steps = max(1, int(math.ceil(seg_len / 12.0)))
+            for s in range(steps + 1):
+                frac = s / steps
+                dense_street_cands.append((x0 + frac * (x1 - x0), y0 + frac * (y1 - y0), hw))
 
     site_zones = [z for z in zone_feats if z["properties"]["site"] == site_filter]
     pools = [z["geometry"]["coordinates"][0] for z in site_zones if z["properties"]["zone_type"] == "swimming_pool"]
-    open_ok = [z for z in site_zones if z["properties"]["zone_type"] in {"parking", "garden", "grass"}]
 
     bldg_centers = [(b["utm_e"], b["utm_n"], math.sqrt(b["area_m2"] / math.pi) + 6.0) for b in all_props]
 
@@ -484,7 +507,7 @@ def constrained_siting_and_cable_audit(
             ring = bf["geometry"]["coordinates"][0]
             xs = [pt[0] for pt in ring]
             ys = [pt[1] for pt in ring]
-            poly_bboxes.append((min(xs) - 6.0, max(xs) + 6.0, min(ys) - 6.0, max(ys) + 6.0, ring))
+            poly_bboxes.append((min(xs) - 8.0, max(xs) + 8.0, min(ys) - 8.0, max(ys) + 8.0, ring))
 
     def min_bldg_edge_dist(qx: float, qy: float) -> float:
         if not poly_bboxes:
@@ -498,7 +521,6 @@ def constrained_siting_and_cable_audit(
                 if d < 0.0:
                     return -1.0
         if best_d == float("inf"):
-            # All buildings are >6m away in bbox; compute exact min across full site for telemetry
             best_d = min(poly_min_dist_utm(qx, qy, item[4]) for item in poly_bboxes)
         return best_d
 
@@ -512,42 +534,35 @@ def constrained_siting_and_cable_audit(
     unc_in_pool = any(point_in_poly_utm(unc_e, unc_n, pl) for pl in pools)
     unc_road_d = float(np.min(np.hypot(road_pts[:, 0] - unc_e, road_pts[:, 1] - unc_n)))
 
-    # 2. Candidate Constrained Set
+    # 2. Candidate Constrained Set — Strictly Drivable Street Centerlines
     cx_cl = float(np.mean([b["utm_e"] for b in pooled_props]))
     cy_cl = float(np.mean([b["utm_n"] for b in pooled_props]))
-    cands = []
-    for pt in road_pts:
-        if math.hypot(pt[0] - cx_cl, pt[1] - cy_cl) <= 280.0:
-            cands.append((float(pt[0]), float(pt[1]), "Roadside Utility / Setback Pad", 0.0))
-    for oz in open_ok:
-        ring = oz["geometry"]["coordinates"][0]
-        bonus = -1500.0 if oz["properties"]["zone_type"] in {"parking", "garden"} else -500.0
-        lbl = "Surface Parking Bay Edge" if oz["properties"]["zone_type"] == "parking" else "Compound Open Utility / Garden Edge"
-        for pt in ring[::2]:
-            if math.hypot(pt[0] - cx_cl, pt[1] - cy_cl) <= 350.0:
-                cands.append((float(pt[0]), float(pt[1]), lbl, bonus))
+    local_street_cands = [
+        (ce, cn, hw) for ce, cn, hw in dense_street_cands
+        if math.hypot(ce - cx_cl, cn - cy_cl) <= 280.0
+    ]
 
     best = None
-    best_cost = float("inf")
-    for ce, cn, lbl, z_bonus in cands:
-        if any(math.hypot(ce - bx, cn - by) < br for bx, by, br in bldg_centers):
-            continue
-        edge_d = min_bldg_edge_dist(ce, cn)
-        if edge_d < 6.0:
-            continue
-        if any(point_in_poly_utm(ce, cn, pl) for pl in pools):
-            continue
-        rdist = float(np.min(np.hypot(road_pts[:, 0] - ce, road_pts[:, 1] - cn)))
-        if rdist > 25.0:
-            continue
-        gen_d = sum(b["kwp_potential"] * math.hypot(ce - b["utm_e"], cn - b["utm_n"]) for b in pooled_props)
-        dem_d = sum((b["volume_m3"] * 1.85 / 1000.0) * math.hypot(ce - b["utm_e"], cn - b["utm_n"]) for b in offtaker_props)
-        cost = gen_d + 0.8 * dem_d + rdist * 5.0 + z_bonus
-        if cost < best_cost:
-            best_cost = cost
-            best = (ce, cn, lbl, rdist, edge_d)
+    for min_clr in (8.0, 6.0):
+        best_cost = float("inf")
+        for ce, cn, hw in local_street_cands:
+            if any(math.hypot(ce - bx, cn - by) < br for bx, by, br in bldg_centers):
+                continue
+            edge_d = min_bldg_edge_dist(ce, cn)
+            if edge_d < min_clr:
+                continue
+            if any(point_in_poly_utm(ce, cn, pl) for pl in pools):
+                continue
+            gen_d = sum(b["kwp_potential"] * math.hypot(ce - b["utm_e"], cn - b["utm_n"]) for b in pooled_props)
+            dem_d = sum((b["volume_m3"] * 1.85 / 1000.0) * math.hypot(ce - b["utm_e"], cn - b["utm_n"]) for b in offtaker_props)
+            cost = gen_d + 0.8 * dem_d
+            if cost < best_cost:
+                best_cost = cost
+                best = (ce, cn, f"Street Centerline Hub ({hw})", 0.0, edge_d, hw)
+        if best is not None:
+            break
 
-    opt_e, opt_n, opt_lbl, opt_rdist, opt_edge_d = best
+    opt_e, opt_n, opt_lbl, opt_rdist, opt_edge_d, opt_hw = best
     opt_lat, opt_lon = utm36n_to_wgs84(opt_e, opt_n)
 
     site_dem = terr_audit["al_dyar"] if site_filter == "al_dyar" else terr_audit["fifth_settlement_block"]
@@ -650,6 +665,8 @@ def constrained_siting_and_cable_audit(
             "utm_e": round(opt_e, 2),
             "utm_n": round(opt_n, 2),
             "zone_label": opt_lbl,
+            "placement_mode": "drivable_street_centerline",
+            "street_highway_type": opt_hw,
             "road_dist_m": round(opt_rdist, 1),
             "min_building_edge_clearance_m": round(opt_edge_d, 2),
             "dem_elev_m_asl": dem_elev,
