@@ -9,7 +9,9 @@ import type {
 const EARTH_RADIUS_M = 6371000;
 const EGP_PER_USD = 54;
 const CO2_KG_PER_KWH = 0.55;
-const TIER7_TARIFF_EGP = 2.74;
+// Reference grid tariff used across Role 2 EaaS economics (Commercial Tier 5 = 2.79 EGP/kWh,
+// aligned with the bill calculator and financial report). Residential Tier 7 is 2.74.
+const EAAS_GRID_TARIFF_EGP = 2.79;
 const EAAS_DISCOUNT = 0.2;
 const PV_CAPEX_EGP_PER_KWP = 14500;
 const BESS_CAPEX_EGP_PER_KWH = 12500;
@@ -495,13 +497,13 @@ export function analyzeCustomSelection(
   const peakShavePct =
     totalSolarKwp > 0 ? Math.min(34, 25.1 * Math.pow(Math.min(1.5, config.bessRatioKwhPerKwp), 0.72)) : 0;
 
-  // EaaS sells solar electricity at 20% discount to Tier-7 tariff (2.192 EGP/kWh)
-  const eaasTariff = TIER7_TARIFF_EGP * (1 - EAAS_DISCOUNT);
+  // EaaS sells solar electricity at 20% discount to the Commercial Tier 5 tariff (2.232 EGP/kWh)
+  const eaasTariff = EAAS_GRID_TARIFF_EGP * (1 - EAAS_DISCOUNT);
   // Effective revenue captures full compound self-consumption + shared metering credit
   const annualEaasRevenueEgp = Math.round(annualYieldKwh * eaasTariff);
   const annualOmEgp = Math.round(totalCapexEgp * 0.015);
   const annualNetCashflow = Math.max(1, annualEaasRevenueEgp - annualOmEgp);
-  const annualResidentSavingsEgp = Math.round(annualYieldKwh * TIER7_TARIFF_EGP * EAAS_DISCOUNT);
+  const annualResidentSavingsEgp = Math.round(annualYieldKwh * EAAS_GRID_TARIFF_EGP * EAAS_DISCOUNT);
 
   const paybackYrs = totalCapexEgp > 0 ? totalCapexEgp / annualNetCashflow : 0;
   // Approximate 20-yr project IRR from payback ratio (calibrated to Al Dyar 6.62 yr -> 16.93% IRR)

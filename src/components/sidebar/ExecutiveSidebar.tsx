@@ -1,11 +1,20 @@
 import React from 'react';
-import type { ScenarioData, ScenariosPayload, UserRole } from '../../types/geospatial';
+import { Check, Radio } from 'lucide-react';
+import type {
+  Role2HardwarePayload,
+  Role2SummaryPayload,
+  ScenarioData,
+  ScenariosPayload,
+  UserRole,
+} from '../../types/geospatial';
+import { VERIFIED_HARDWARE_PAYLOAD } from '../../data/verifiedRole2Data';
 import { OverviewTab } from './OverviewTab';
 import { DispatchSizingTab } from './DispatchSizingTab';
 import { IecSitingAuditTab } from './IecSitingAuditTab';
 import { EaasCalculatorTab } from './EaasCalculatorTab';
+import { HardwareTab } from './HardwareTab';
 
-export type SidebarTabKey = 'overview' | 'dispatch' | 'iec' | 'eaas';
+export type SidebarTabKey = 'overview' | 'dispatch' | 'iec' | 'eaas' | 'hardware';
 
 interface ExecutiveSidebarProps {
   scenario: ScenarioData;
@@ -13,13 +22,16 @@ interface ExecutiveSidebarProps {
   activeTab: SidebarTabKey;
   onChangeTab: (tab: SidebarTabKey) => void;
   activeRole: UserRole;
+  role2Summary?: Role2SummaryPayload | null;
+  role2Hardware?: Role2HardwarePayload | null;
 }
 
 const TABS: { key: SidebarTabKey; label: string }[] = [
   { key: 'overview', label: 'Overview' },
-  { key: 'dispatch', label: 'Dispatch & Sizing' },
-  { key: 'iec', label: 'IEC Siting' },
-  { key: 'eaas', label: 'EaaS & Bill' },
+  { key: 'dispatch', label: 'Dispatch' },
+  { key: 'iec', label: 'IEC' },
+  { key: 'eaas', label: 'EaaS' },
+  { key: 'hardware', label: 'Hardware' },
 ];
 
 const ROLE_SCOPE_BANNER: Record<UserRole, string | null> = {
@@ -34,17 +46,37 @@ export const ExecutiveSidebar: React.FC<ExecutiveSidebarProps> = ({
   activeTab,
   onChangeTab,
   activeRole,
+  role2Summary,
+  role2Hardware,
 }) => {
   const scopeNote = ROLE_SCOPE_BANNER[activeRole];
+  const design = role2Summary?.al_dyar_recommended_design;
+  const apiLive = !!design;
+  // The recommended sizing/economics design is specific to Al Dyar; do not show it on other scales.
+  const showDesign = apiLive && scenario.key === 'al_dyar_compound';
 
   return (
-    <aside className="fixed top-[14px] right-4 bottom-4 z-20 flex w-[400px] flex-col rounded-xl border border-slate-400/20 bg-[#0F1724]/92 shadow-[0_16px_40px_rgba(0,0,0,0.52)] backdrop-blur-md">
+    <aside className="fixed top-[14px] right-4 bottom-4 z-20 flex w-[400px] flex-col overflow-hidden rounded-xl border border-slate-400/20 bg-[#0F1724]/94 shadow-[0_18px_44px_rgba(0,0,0,0.55)] backdrop-blur-md">
       {/* Persistent Top Header */}
-      <div className="shrink-0 border-b border-slate-400/18 px-4 pt-4 pb-3">
-        <div className="inline-block rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.1em] text-emerald-400 uppercase">
-          {scenario.scale_tag}
+      <div className="shrink-0 border-b border-slate-400/15 bg-gradient-to-b from-slate-800/25 to-transparent px-4 pt-4 pb-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="inline-block rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.1em] text-emerald-400 uppercase">
+            {scenario.scale_tag}
+          </div>
+          <div
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9.5px] font-semibold tracking-[0.04em] ${
+              apiLive
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                : 'border-slate-600/50 bg-slate-800/60 text-slate-400'
+            }`}
+            title={apiLive ? 'Role 2 backend summary loaded from /api/role2/summary' : 'Using verified embedded Role 2 data'}
+          >
+            <Radio className={`h-3 w-3 ${apiLive ? 'text-emerald-400' : 'text-slate-500'}`} />
+            <span>{apiLive ? 'Role 2 API Live' : 'Verified Local Data'}</span>
+          </div>
         </div>
-        <h1 className="mt-1.5 text-[17.5px] font-extrabold leading-snug text-white">
+
+        <h1 className="mt-2 text-[17px] font-extrabold leading-[1.3] tracking-[-0.01em] text-white">
           {scenario.title}
         </h1>
         <p className="mt-1 text-[11.5px] leading-relaxed text-slate-400">
@@ -52,8 +84,31 @@ export const ExecutiveSidebar: React.FC<ExecutiveSidebarProps> = ({
         </p>
 
         {scopeNote && (
-          <div className="mt-2 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[10px] font-medium text-cyan-200">
+          <div className="mt-2.5 rounded-md border border-cyan-500/25 bg-cyan-500/8 px-2.5 py-1.5 text-[10px] font-medium leading-relaxed text-cyan-200/95">
             {scopeNote}
+          </div>
+        )}
+
+        {showDesign && design && (
+          <div className="mt-3 grid grid-cols-3 gap-1.5">
+            <div className="rounded-md border border-slate-700/70 bg-[#0B111B]/70 px-2 py-1.5">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-500">Recommended</p>
+              <p className="mt-0.5 text-[11px] font-bold text-slate-100">{design.pv_kwp} kWp</p>
+              <p className="text-[9.5px] text-emerald-400/90">{design.bess_kwh} kWh BESS</p>
+            </div>
+            <div className="rounded-md border border-slate-700/70 bg-[#0B111B]/70 px-2 py-1.5">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-500">IEC Audit</p>
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-slate-100">
+                {design.cable_audit.max_vdrop_pct.toFixed(2)}%
+                {design.cable_audit.iec_pass && <Check className="h-3 w-3 text-emerald-400" />}
+              </p>
+              <p className="text-[9.5px] text-slate-400">max ΔV</p>
+            </div>
+            <div className="rounded-md border border-slate-700/70 bg-[#0B111B]/70 px-2 py-1.5">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-500">Economics</p>
+              <p className="mt-0.5 text-[11px] font-bold text-amber-300">{design.economics_at_490kwh.full_eaas_irr_pct.toFixed(2)}%</p>
+              <p className="text-[9.5px] text-slate-400">full EaaS IRR</p>
+            </div>
           </div>
         )}
 
@@ -61,7 +116,7 @@ export const ExecutiveSidebar: React.FC<ExecutiveSidebarProps> = ({
         <div
           role="tablist"
           aria-label="Analytics Tabs"
-          className="mt-3 grid grid-cols-4 gap-1 rounded-lg border border-slate-800 bg-[#0B111B]/90 p-1"
+          className="mt-3 grid grid-cols-5 gap-1 rounded-lg border border-slate-700/80 bg-[#0B111B]/90 p-1 shadow-inner shadow-black/20"
         >
           {TABS.map((t) => {
             const isActive = activeTab === t.key;
@@ -72,10 +127,10 @@ export const ExecutiveSidebar: React.FC<ExecutiveSidebarProps> = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onChangeTab(t.key)}
-                className={`rounded-md px-1.5 py-1.5 text-[10.5px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`rounded-md px-1 py-1.5 text-[10px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'bg-emerald-500/20 text-white border border-emerald-500/45'
-                    : 'text-slate-400 border border-transparent hover:text-slate-200'
+                    ? 'border border-emerald-500/45 bg-emerald-500/18 text-white shadow-[0_0_0_1px_rgba(16,185,129,0.08)]'
+                    : 'border border-transparent text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
                 }`}
               >
                 {t.label}
@@ -91,6 +146,12 @@ export const ExecutiveSidebar: React.FC<ExecutiveSidebarProps> = ({
         {activeTab === 'dispatch' && <DispatchSizingTab />}
         {activeTab === 'iec' && <IecSitingAuditTab activeScenarioKey={scenario.key} />}
         {activeTab === 'eaas' && <EaasCalculatorTab />}
+        {activeTab === 'hardware' && (
+          <HardwareTab
+            hardware={role2Hardware ?? VERIFIED_HARDWARE_PAYLOAD}
+            scenarioKey={scenario.key}
+          />
+        )}
       </div>
     </aside>
   );

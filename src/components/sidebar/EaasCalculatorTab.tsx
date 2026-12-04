@@ -1,11 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, Radio } from 'lucide-react';
 
 const GRID_TARIFF = 2.79;
 const POOL_TARIFF = 2.232; // -20% discount
 const ANNUAL_ESCALATION = 0.06;
 
+interface BillEstimateApiResponse {
+  results: {
+    estimated_monthly_kwh: number;
+    new_monthly_bill_egp: number;
+    monthly_savings_egp: number;
+    annual_savings_egp: number;
+    ten_year_cumulative_savings_egp: number;
+  };
+}
+
 export const EaasCalculatorTab: React.FC = () => {
   const [monthlyBillEgp, setMonthlyBillEgp] = useState<number>(2500);
+  const [apiEstimate, setApiEstimate] = useState<BillEstimateApiResponse['results'] | null>(null);
 
   const calc = useMemo(() => {
     const monthlySavings = Math.round(monthlyBillEgp * 0.2);
@@ -28,6 +40,41 @@ export const EaasCalculatorTab: React.FC = () => {
     };
   }, [monthlyBillEgp]);
 
+  // Prefer the Role 2 backend estimate; fall back to the verified local formula when offline.
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch('/api/role2/bill-estimate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ monthlyBillEgp }),
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`Bill estimate failed (${res.status})`);
+        const payload = (await res.json()) as BillEstimateApiResponse;
+        if (!controller.signal.aborted) setApiEstimate(payload.results);
+      } catch {
+        if (!controller.signal.aborted) setApiEstimate(null);
+      }
+    }, 250);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [monthlyBillEgp]);
+
+  const display = apiEstimate
+    ? {
+        monthlySavings: Math.round(apiEstimate.monthly_savings_egp),
+        newMonthlyBill: Math.round(apiEstimate.new_monthly_bill_egp),
+        annualSavings: Math.round(apiEstimate.annual_savings_egp),
+        estMonthlyKwh: Math.round(apiEstimate.estimated_monthly_kwh),
+        tenYrSavings: Math.round(apiEstimate.ten_year_cumulative_savings_egp),
+      }
+    : calc;
+
   return (
     <div className="flex flex-col gap-3.5">
       {/* 1. Interactive Resident Monthly Bill Slider */}
@@ -46,7 +93,7 @@ export const EaasCalculatorTab: React.FC = () => {
               {monthlyBillEgp.toLocaleString()} EGP
             </div>
             <div className="font-mono text-[9.5px] text-slate-400">
-              ~{calc.estMonthlyKwh.toLocaleString()} kWh/mo
+              ~{display.estMonthlyKwh.toLocaleString()} kWh/mo
             </div>
           </div>
         </div>
@@ -80,21 +127,35 @@ export const EaasCalculatorTab: React.FC = () => {
           <div className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-2.5 py-2">
             <div className="text-[9.5px] uppercase tracking-wider text-slate-400">New Monthly Bill</div>
             <div className="mt-0.5 font-mono tabular-nums text-sm font-bold text-white">
-              {calc.newMonthlyBill.toLocaleString()} EGP
+              {display.newMonthlyBill.toLocaleString()} EGP
             </div>
           </div>
           <div className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-2.5 py-2">
             <div className="text-[9.5px] uppercase tracking-wider text-slate-400">Monthly / Annual Saved</div>
             <div className="mt-0.5 font-mono tabular-nums text-[12px] font-bold text-emerald-300">
-              {calc.monthlySavings.toLocaleString()} / {calc.annualSavings.toLocaleString()} EGP
+              {display.monthlySavings.toLocaleString()} / {display.annualSavings.toLocaleString()} EGP
             </div>
           </div>
           <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-2">
             <div className="text-[9.5px] uppercase tracking-wider text-emerald-300">10-Yr Cumulative (6%/yr)</div>
             <div className="mt-0.5 font-mono tabular-nums text-sm font-bold text-emerald-300">
-              {calc.tenYrSavings.toLocaleString()} EGP
+              {display.tenYrSavings.toLocaleString()} EGP
             </div>
           </div>
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-700/60 pt-2 text-[9.5px]">
+          <span className="flex items-center gap-1.5 font-medium text-slate-400">
+            {apiEstimate ? (
+              <Check className="h-3 w-3 text-emerald-400" />
+            ) : (
+              <Radio className="h-3 w-3 text-slate-500" />
+            )}
+            {apiEstimate ? 'Computed by Role 2 API' : 'Verified local formula'}
+          </span>
+          <span className="font-mono text-slate-500">
+            {apiEstimate ? 'POST /api/role2/bill-estimate' : '2.79 EGP/kWh · 20% EaaS discount'}
+          </span>
         </div>
       </section>
 
