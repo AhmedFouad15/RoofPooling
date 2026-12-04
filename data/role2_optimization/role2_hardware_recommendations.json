@@ -47,14 +47,14 @@
       ],
       "why": [
         "796 modules deliver 493.52 kWp on 2,150 m² — only 43.6% of Al Dyar's 4,930.6 m² usable roof area, leaving 56% for walkways, parapets and inter-row spacing.",
-        "At 8.75 EGP/Wp it is the lowest EGP-per-Wp tier-1 listing reviewed; the 610 W Tongwei TWMNH-66HD610 at 9.00 EGP/Wp needs 13 more modules and costs +120,500 EGP (+2.8%) for the same 493.2 kWp.",
+        "At 8.75 EGP/Wp (Solar Market Egypt, 32-module MOQ = 173,600 EGP) it is the lowest EGP-per-Wp among the 600 W+ tier-1 bifacial listings reviewed; the 610 W Tongwei TWMNH-66HD610 at 9.00 EGP/Wp needs 13 more modules (809 vs 796) and costs +123,110 EGP (+2.9%) for the same 493.2 kWp.",
         "The -0.29 %/°C Pmax coefficient is better than the -0.35 %/°C assumed in the Role 2 thermal audit, recovering about 2.6% at the modelled 68.2 °C cell peak (5.68% annual heat derate).",
         "Bifacial dual-glass construction suits flat white compound roofs and the 25-year EaaS horizon; 1% first-year and 0.4%/yr degradation match the 30-year warranty curve."
       ],
       "alternatives": [
         {
           "label": "Tongwei TWMNH-66HD610",
-          "note": "9.00 EGP/Wp · 610 Wp · 809 modules needed (+13) · +120,500 EGP (+2.8%). Keep as a second-source tender."
+          "note": "9.00 EGP/Wp · 610 Wp · 809 modules needed (+13) · +123,110 EGP (+2.9%). Keep as a second-source tender."
         },
         {
           "label": "LONGi Hi-MO 7 LR7-72HGD-620M",
@@ -93,7 +93,7 @@
       "why": [
         "4 × 100 kW = 400 kW AC against 493.2 kWp, a DC/AC ratio of 1.23; the modelled July PV peak is 378.1 kW, so the array is fully harvested with no clipping.",
         "40 MPPT channels across 26 partially shaded roofs: a shaded roof only loses its own tracker instead of dragging down a 100 kW block.",
-        "400 kW AC keeps the 135.4 kW critical evening load well inside the plant's AC envelope while the 250 kW BESS covers the 333.3 kW post-shave evening peak.",
+        "400 kW AC stays above the 378.1 kW modelled summer PV peak, and the 250 kW BESS comfortably covers the 122 kW modelled discharge, shaving the 444.9 kW evening peak by 111.6 kW to 333.3 kW.",
         "98.8% peak efficiency and 1,100 V DC input reduce conversion and cable losses across the 140.1 m compact host radius."
       ],
       "alternatives": [
@@ -136,7 +136,7 @@
         { "label": "Warranty", "value": "5-yr product · 10-yr / 6,000-cycle performance" }
       ],
       "why": [
-        "2 × 261 kWh = 522 kWh and 2 × 125 kW = 250 kW: the closest catalogue pair to the 490 kWh / 245 kW Pareto knee, with only 32 kWh (6.5%) nameplate headroom.",
+        "2 × 261 kWh = 522 kWh and 2 × 125 kW = 250 kW: the closest catalogue pair to the verified 490 kWh Pareto knee, with only 32 kWh (6.5%) nameplate headroom above the target.",
         "The 490 kWh knee lifts SCR from 48.05% to 65.1%, shaves 25.1% of the evening peak and delivers 2.95 h backup autonomy; 522 kWh keeps that duty even after degradation.",
         "Liquid cooling matches the thermal audit: 28.6 °C worst-case cell temperature versus 49.3 °C air-cooled, eliminating 163 derated hours per year in Cairo summers.",
         "The integrated BMS, PCS, EMS and aerosol fire suppression remove separate container, HVAC and switchgear scope; up to 12 cabinets can be paralleled later."
@@ -144,7 +144,7 @@
       "alternatives": [
         {
           "label": "Jinko SunGiga G2 Plus 522 kWh / 130.5 kW",
-          "note": "Same energy in one larger cabinet, but 0.25C / 130.5 kW is too slow for the 245 kW evening shave."
+          "note": "Same energy in one larger cabinet, but 0.25C / 130.5 kW is below the 135.4 kW critical evening load, so it cannot hold full backup duty."
         },
         {
           "label": "Sungrow PowerStack ST215 (215 kWh / 100 kW)",
