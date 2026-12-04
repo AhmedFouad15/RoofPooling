@@ -117,7 +117,7 @@ Dear [Name / Engineering & Sustainability Team],
 
 We are a multidisciplinary GUC & GIU student team building "Roof Pooling" for the GIW26 Geospatial Innovation Hackathon—a 3D spatial tool that selects the best unshaded rooftops in a building cluster or compound and computes the optimal shared battery location to cut CAPEX and maximize solar yield.
 
-We modeled Greater Cairo unit economics (~1,804 kWh/kWp/yr, ~5–7 yr pooled payback) and would be grateful for a quick 10-minute call or email reply to validate two practical assumptions around Cairo roof usability and compound storage siting.
+We modeled Greater Cairo unit economics (~1,877 kWh/kWp/yr PVGIS-SARAH3, ~6–7 yr pooled payback) and would be grateful for a quick 10-minute call or email reply to validate two practical assumptions around Cairo roof usability and compound storage siting.
 
 Attached is our 1-page overview. Thank you for any quick guidance!
 

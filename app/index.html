@@ -220,6 +220,46 @@
       line-height: 1.45;
     }
     .bess-box strong { color: #fbbf24; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 3px; }
+    .chart-box, .custom-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 11px;
+    }
+    .chart-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .chart-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #cbd5e1;
+    }
+    .mini-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mini-btn.active {
+      border-color: var(--emerald);
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+    }
+    .custom-box {
+      border-color: rgba(6, 182, 212, 0.45);
+      border-left: 3px solid var(--cyan);
+    }
+    .custom-box strong { color: #22d3ee; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; }
     .legend {
       background: var(--card);
       border: 1px solid var(--border);
@@ -272,6 +312,9 @@
     <div class="toggles">
       <button class="toggle-btn" id="btnSat" title="Ground-truth against Esri World Imagery">Esri Satellite</button>
       <button class="toggle-btn on" id="btnArcs" title="Toggle energy flow arcs">Energy Arcs</button>
+      <button class="toggle-btn" id="btnShade" title="Cycle Role / Winter Dec 21 / Summer Jun 21 shading">View: Roles</button>
+      <button class="toggle-btn" id="btnZones" title="Show OSM open zones, excluded pools & IEC cable feeders">Zones &amp; Cables</button>
+      <button class="toggle-btn" id="btnCustom" title="Click buildings on map to simulate a custom Roof Pool">Custom Pool</button>
     </div>
   </div>
 
@@ -282,10 +325,12 @@
       <div class="sc-sub" id="scSub"></div>
     </div>
 
+    <div class="custom-box" id="customBox" style="display:none;"></div>
     <div class="kpi-grid" id="kpiGrid"></div>
 
     <div class="highlight-box" id="verdictBox"></div>
     <div class="bess-box" id="bessBox" style="display:none;"></div>
+    <div class="chart-box" id="chartBox" style="display:none;"></div>
     <div class="reg-box" id="regBox"></div>
 
     <div class="legend">
@@ -298,6 +343,7 @@
     <div class="footer-meta" id="footerMeta"></div>
   </aside>
 
+  <script src="data/scenarios.js"></script>
   <script>
     const DARK_STYLE = {
       version: 8,
@@ -347,8 +393,135 @@
     let activeKey = 'al_dyar_compound';
     let showSatellite = false;
     let showArcs = true;
+    let shadeMode = 'role'; // 'role' | 'winter' | 'summer'
+    let showZones = false;
+    let customMode = false;
+    let customSelected = new Map(); // id -> feature
+    let chartSeason = 'summer_peak_july';
     let map = null;
     let deckOverlay = null;
+
+    function getRingCentroid(coords) {
+      const n = Math.max(1, coords.length - 1);
+      let sx = 0, sy = 0;
+      for (let i = 0; i < n; i++) { sx += coords[i][0]; sy += coords[i][1]; }
+      return [sx / n, sy / n];
+    }
+
+    function shadeColor(pct) {
+      if (pct >= 10) return [239, 68, 68, 230];
+      if (pct >= 2) return [245, 158, 11, 225];
+      return [16, 185, 129, 225];
+    }
+
+    function getBuildingFillColor(f) {
+      const p = f.properties;
+      if (customMode) {
+        if (customSelected.has(p.id)) {
+          return (p.shading_loss_pct || 0) < 5.0 ? [16, 185, 129, 245] : [6, 182, 212, 235];
+        }
+        return [71, 85, 105, 115];
+      }
+      if (shadeMode === 'winter') return shadeColor(p.winter_shading_pct ?? p.shading_loss_pct ?? 0);
+      if (shadeMode === 'summer') return shadeColor(p.summer_shading_pct ?? p.shading_loss_pct ?? 0);
+      return ROLE_COLORS[p.role] || [148, 163, 184, 180];
+    }
+
+    function positionTooltip(tt, x, y) {
+      tt.style.left = Math.min(window.innerWidth - 280, x + 14) + 'px';
+      tt.style.top = Math.min(window.innerHeight - 180, y + 14) + 'px';
+      tt.style.display = 'block';
+    }
+
+    function renderCustomSummary() {
+      const box = document.getElementById('customBox');
+      if (!customMode) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      const feats = Array.from(customSelected.values());
+      if (!feats.length) {
+        box.innerHTML = `<strong>Custom Pool Mode Active</strong><div style="margin-top:4px;color:#cbd5e1;">Click any buildings on the 3D map to simulate a custom solar + shared BESS pool in real time.</div>`;
+        return;
+      }
+      const unshaded = feats.filter(f => (f.properties.shading_loss_pct || 0) < 5.0);
+      const hosts = unshaded.length ? unshaded : [feats.slice().sort((a, b) => b.properties.solar_score - a.properties.solar_score)[0]];
+      const kwp = hosts.reduce((s, f) => s + (f.properties.kwp_potential || 0), 0);
+      const pvKwh = hosts.reduce((s, f) => s + (f.properties.annual_kwh_potential || 0), 0);
+      const bessKwh = Math.round(kwp);
+      const rate = feats.length >= 15 ? 14500 : 16500;
+      const capex = Math.round(kwp * rate + bessKwh * 12500);
+      const savings = Math.round(pvKwh * 2.74 * 0.20);
+      const co2 = (pvKwh * 0.55 / 1000).toFixed(1);
+      box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>Custom Pool (${feats.length} Bldgs • ${hosts.length} Solar Hosts)</strong>
+          <button class="mini-btn" id="btnClearCustom">Clear</button>
+        </div>
+        <div style="margin-top:5px;line-height:1.5;color:#e2e8f0;">
+          Pooled PV: <b style="color:#34d399;">${kwp.toFixed(1)} kWp</b> | Shared BESS: <b style="color:#fbbf24;">${bessKwh} kWh</b><br/>
+          Est. CAPEX: <b>${capex.toLocaleString()} EGP</b> | Residents (-20%): <b>${savings.toLocaleString()} EGP/yr</b><br/>
+          Annual Yield: <b>${Math.round(pvKwh).toLocaleString()} kWh/yr</b> | CO2: <b>${co2} t/yr</b>
+        </div>
+      `;
+      const clr = document.getElementById('btnClearCustom');
+      if (clr) {
+        clr.onclick = () => {
+          customSelected.clear();
+          renderCustomSummary();
+          renderDeck(appData.scenarios.find(s => s.key === activeKey));
+        };
+      }
+    }
+
+    function renderDispatchChart(scenario) {
+      const box = document.getElementById('chartBox');
+      const days = scenario.rep_days_24h;
+      if (!days || !days[chartSeason]) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      const d = days[chartSeason];
+      const w = 304, h = 92, padL = 26, padR = 8, padT = 8, padB = 16;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const maxKw = Math.max(10, ...d.load_kw, ...d.pv_kw);
+      const toX = i => padL + (i / 23) * pw;
+      const toY = v => padT + ph - (v / maxKw) * ph;
+      const poly = arr => arr.map((v, i) => `${toX(i).toFixed(1)},${toY(v).toFixed(1)}`).join(' ');
+
+      box.innerHTML = `
+        <div class="chart-hdr">
+          <span class="chart-title">8,760h Water-Filling Dispatch</span>
+          <div style="display:flex;gap:4px;">
+            <button class="mini-btn ${chartSeason === 'summer_peak_july' ? 'active' : ''}" data-season="summer_peak_july">Jul Peak</button>
+            <button class="mini-btn ${chartSeason === 'winter_solstice_dec' ? 'active' : ''}" data-season="winter_solstice_dec">Dec 21</button>
+          </div>
+        </div>
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;">
+          <line x1="${padL}" y1="${padT + ph}" x2="${w - padR}" y2="${padT + ph}" stroke="rgba(148,163,184,0.25)" stroke-width="1"/>
+          <polyline fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3,2" points="${poly(d.load_kw)}"/>
+          <polyline fill="none" stroke="#10b981" stroke-width="1.8" points="${poly(d.pv_kw)}"/>
+          <polyline fill="none" stroke="#f59e0b" stroke-width="1.8" points="${poly(d.grid_import_kw)}"/>
+          <text x="2" y="${padT + 8}" fill="#94a3b8" font-size="8">${Math.round(maxKw)}kW</text>
+          <text x="${padL}" y="${h - 3}" fill="#94a3b8" font-size="8">00:00</text>
+          <text x="${padL + pw * 0.46}" y="${h - 3}" fill="#94a3b8" font-size="8">12:00</text>
+          <text x="${w - 28}" y="${h - 3}" fill="#94a3b8" font-size="8">23:00</text>
+        </svg>
+        <div style="display:flex;gap:10px;font-size:10px;color:#94a3b8;margin-top:3px;">
+          <span><span style="color:#10b981;">━</span> PV</span>
+          <span><span style="color:#94a3b8;">╌</span> Load</span>
+          <span><span style="color:#f59e0b;">━</span> Capped Grid</span>
+        </div>
+      `;
+      box.querySelectorAll('[data-season]').forEach(btn => {
+        btn.onclick = () => {
+          chartSeason = btn.dataset.season;
+          renderDispatchChart(scenario);
+        };
+      });
+    }
 
     function renderDeck(scenario) {
       const layers = [
@@ -361,43 +534,116 @@
           widthMinPixels: 1.2,
           capRounded: true,
           jointRounded: true
-        }),
-        new deck.GeoJsonLayer({
-          id: 'buildings-3d',
-          data: scenario.geojson,
-          extruded: true,
-          wireframe: true,
-          pickable: true,
-          getElevation: f => f.properties.height_m || 12,
-          getFillColor: f => ROLE_COLORS[f.properties.role] || [148, 163, 184, 180],
-          getLineColor: [255, 255, 255, 45],
-          lineWidthMinPixels: 1,
-          material: { ambient: 0.45, diffuse: 0.65, shininess: 32 },
-          onHover: ({ object, x, y }) => {
-            const tt = document.getElementById('tooltip');
-            if (!object) {
-              tt.style.display = 'none';
-              return;
-            }
-            const p = object.properties;
-            const roleLabel = p.role.replace(/_/g, ' ').toUpperCase();
-            tt.innerHTML = `
-              <div style="font-weight:700;color:#34d399;margin-bottom:4px;">Building #${p.id} (${roleLabel})</div>
-              <div>Footprint: <b>${p.area_m2} m²</b> | Usable (60%): <b>${p.usable_m2} m²</b></div>
-              <div>Official GBA Height: <b>${p.height_m} m</b>${p.height_var != null ? ` (±${p.height_var} m)` : ''} | Solar Score: <b>${p.solar_score}/100</b></div>
-              <div>3D Shading Loss: <b>${p.shading_loss_pct}% avg</b>${p.winter_shading_pct != null ? ` (Win ${p.winter_shading_pct}% | Sum ${p.summer_shading_pct}% | P90 ${p.annual_shading_p90_pct}%)` : ''}</div>
-              <div>Solar Potential: <b>${p.kwp_potential} kWp</b> (${Number(p.annual_kwh_potential).toLocaleString()} kWh/yr)</div>
-              <div>Est. Annual Demand: <b>${Number(p.est_demand_kwh).toLocaleString()} kWh/yr</b></div>
-              <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Source: ${p.height_source} | ID: ${p.gba_id || p.id}</div>
-            `;
-            tt.style.left = Math.min(window.innerWidth - 260, x + 14) + 'px';
-            tt.style.top = Math.min(window.innerHeight - 170, y + 14) + 'px';
-            tt.style.display = 'block';
-          }
         })
       ];
 
-      if (scenario.bess) {
+      if (showZones && scenario.open_zones && scenario.open_zones.features && scenario.open_zones.features.length) {
+        layers.push(new deck.GeoJsonLayer({
+          id: 'osm-open-zones',
+          data: scenario.open_zones,
+          extruded: false,
+          stroked: true,
+          filled: true,
+          pickable: true,
+          getFillColor: f => f.properties.zone_type === 'swimming_pool' ? [239, 68, 68, 95] : [6, 182, 212, 65],
+          getLineColor: f => f.properties.zone_type === 'swimming_pool' ? [239, 68, 68, 220] : [6, 182, 212, 195],
+          lineWidthMinPixels: 1.5,
+          onHover: ({ object, x, y }) => {
+            const tt = document.getElementById('tooltip');
+            if (!object) { tt.style.display = 'none'; return; }
+            const p = object.properties;
+            const status = p.zone_type === 'swimming_pool' ? 'EXCLUDED (Water Body)' : 'CANDIDATE OPEN / UTILITY ZONE';
+            tt.innerHTML = `<div style="font-weight:700;color:#22d3ee;margin-bottom:3px;">${p.zone_type.replace(/_/g, ' ').toUpperCase()}</div><div>Status: <b>${status}</b></div><div>Area: <b>${p.area_m2} m²</b></div>`;
+            positionTooltip(tt, x, y);
+          }
+        }));
+      }
+
+      layers.push(new deck.GeoJsonLayer({
+        id: 'buildings-3d',
+        data: scenario.geojson,
+        extruded: true,
+        wireframe: true,
+        pickable: true,
+        getElevation: f => f.properties.height_m || 12,
+        getFillColor: f => getBuildingFillColor(f),
+        getLineColor: f => (customMode && customSelected.has(f.properties.id)) ? [34, 211, 238, 255] : [255, 255, 255, 45],
+        lineWidthMinPixels: 1,
+        material: { ambient: 0.45, diffuse: 0.65, shininess: 32 },
+        updateTriggers: {
+          getFillColor: [shadeMode, customMode, customSelected.size],
+          getLineColor: [customMode, customSelected.size]
+        },
+        onClick: ({ object }) => {
+          if (!customMode || !object) return;
+          const id = object.properties.id;
+          if (customSelected.has(id)) customSelected.delete(id);
+          else customSelected.set(id, object);
+          renderCustomSummary();
+          renderDeck(scenario);
+        },
+        onHover: ({ object, x, y }) => {
+          const tt = document.getElementById('tooltip');
+          if (!object) {
+            tt.style.display = 'none';
+            return;
+          }
+          const p = object.properties;
+          const roleLabel = p.role.replace(/_/g, ' ').toUpperCase();
+          tt.innerHTML = `
+            <div style="font-weight:700;color:#34d399;margin-bottom:4px;">Building #${p.id} (${roleLabel})</div>
+            <div>Footprint: <b>${p.area_m2} m²</b> | Usable (60%): <b>${p.usable_m2} m²</b></div>
+            <div>Official GBA Height: <b>${p.height_m} m</b>${p.height_var != null ? ` (±${p.height_var} m)` : ''} | Solar Score: <b>${p.solar_score}/100</b></div>
+            <div>3D Shading Loss: <b>${p.shading_loss_pct}% avg</b>${p.winter_shading_pct != null ? ` (Win ${p.winter_shading_pct}% | Sum ${p.summer_shading_pct}% | P90 ${p.annual_shading_p90_pct}%)` : ''}</div>
+            <div>Solar Potential: <b>${p.kwp_potential} kWp</b> (${Number(p.annual_kwh_potential).toLocaleString()} kWh/yr)</div>
+            <div>Est. Annual Demand: <b>${Number(p.est_demand_kwh).toLocaleString()} kWh/yr</b></div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Source: ${p.height_source} | ID: ${p.gba_id || p.id}</div>
+          `;
+          positionTooltip(tt, x, y);
+        }
+      }));
+
+      if (customMode && customSelected.size > 0) {
+        const feats = Array.from(customSelected.values());
+        const cents = feats.map(f => ({ f, c: getRingCentroid(f.geometry.coordinates[0]) }));
+        const hub = [
+          cents.reduce((s, x) => s + x.c[0], 0) / cents.length,
+          cents.reduce((s, x) => s + x.c[1], 0) / cents.length
+        ];
+        const cArcs = cents.map(({ f, c }) => ({
+          source: [c[0], c[1], f.properties.height_m || 6],
+          target: [hub[0], hub[1], 4.0],
+          isHost: (f.properties.shading_loss_pct || 0) < 5.0
+        }));
+        layers.push(new deck.ArcLayer({
+          id: 'custom-arcs',
+          data: cArcs,
+          getSourcePosition: d => d.source,
+          getTargetPosition: d => d.target,
+          getSourceColor: d => d.isHost ? [16, 185, 129, 230] : [6, 182, 212, 180],
+          getTargetColor: [245, 158, 11, 240],
+          getWidth: d => d.isHost ? 2.6 : 1.5
+        }));
+      } else if (scenario.bess) {
+        if (showZones && scenario.bess.feeders && scenario.bess.feeders.length) {
+          layers.push(new deck.LineLayer({
+            id: 'iec-feeders',
+            data: scenario.bess.feeders,
+            pickable: true,
+            getSourcePosition: d => d.source,
+            getTargetPosition: d => d.target,
+            getColor: [251, 191, 36, 220],
+            getWidth: 2.5,
+            widthMinPixels: 1.5,
+            onHover: ({ object, x, y }) => {
+              const tt = document.getElementById('tooltip');
+              if (!object) { tt.style.display = 'none'; return; }
+              tt.innerHTML = `<div style="font-weight:700;color:#fbbf24;margin-bottom:3px;">IEC 60364-5-52 Feeder</div><div>Spec: <b>${object.cable_spec}</b> (${object.kwp} kWp)</div><div>Length: <b>${object.conductor_len_m} m</b> | Voltage Drop: <b>${object.vdrop_pct}%</b> (&le;3% PASS)</div>`;
+              positionTooltip(tt, x, y);
+            }
+          }));
+        }
+
         if (showArcs && scenario.arcs && scenario.arcs.length) {
           layers.push(new deck.ArcLayer({
             id: 'energy-arcs',
@@ -445,12 +691,11 @@
               <div style="font-weight:700;color:#fbbf24;margin-bottom:4px;">Shared LFP BESS Hub (Street Centerline)</div>
               <div>Placement: <b>${object.zone_label}</b> (${object.road_dist_m} m road offset)</div>
               <div>Building Clearance: <b>${clr}</b></div>
-              <div>Terrain: <b>${object.elev_m_asl} m ASL</b> (${object.slope_deg}° slope)</div>
-              <div>Electrical: <b>IEC ΔV ${object.max_vdrop_pct}%</b> (≤3% PASS) • <b>SCR ${object.scr_pct}%</b></div>
+              <div>Copernicus DEM: <b>${object.elev_m_asl} m ASL</b> (${object.slope_deg}° slope &le; 5°)</div>
+              ${object.max_vdrop_pct != null ? `<div>IEC Cable: <b>ΔV ${object.max_vdrop_pct}%</b> (&le;3% PASS) | I²R: <b>${object.annual_i2r_loss_pct}%</b> | Trench: <b>${object.shared_street_trench_m} m</b></div>` : ''}
+              ${object.scr_pct != null ? `<div>8,760h EMS: SCR <b>${object.scr_pct}%</b> | Peak Shave <b>-${object.peak_kw_shave_pct}%</b> | <b>${object.efc_per_yr}</b> EFC/yr</div>` : ''}
             `;
-            tt.style.left = Math.min(window.innerWidth - 260, x + 14) + 'px';
-            tt.style.top = Math.min(window.innerHeight - 150, y + 14) + 'px';
-            tt.style.display = 'block';
+            positionTooltip(tt, x, y);
           }
         }));
       }
@@ -497,10 +742,13 @@
       } else {
         bessBox.style.display = 'none';
       }
+      renderDispatchChart(scenario);
+      renderCustomSummary();
     }
 
     function selectScenario(key, fly = true) {
       activeKey = key;
+      customSelected.clear();
       const sc = appData.scenarios.find(s => s.key === key);
       document.querySelectorAll('.tab-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.key === key);
@@ -520,57 +768,95 @@
     }
 
     async function init() {
-      const res = await fetch('data/scenarios.json');
-      appData = await res.json();
-      const m = appData.metadata;
-      document.getElementById('footerMeta').innerHTML =
-        `<b>Sources:</b> ${m.heights_mode} + OSM | <b>Engine:</b> ${m.optimization_engine || '3D Stage 1+2'} | <b>Terrain:</b> ${m.dem_check} | <b>PVGIS v5.3:</b> ${m.pvout_kwh_kwp_yr} kWh/kWp/yr | <b>Calc CRS:</b> ${m.crs_calc}`;
+      try {
+        try {
+          const res = await fetch('data/scenarios.json');
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          appData = await res.json();
+        } catch (fetchErr) {
+          if (window.SCENARIOS_DATA) {
+            appData = window.SCENARIOS_DATA;
+          } else {
+            throw fetchErr;
+          }
+        }
 
-      const labels = {
-        '1_house': '1. 1 House',
-        '3_houses': '2. 3 Houses',
-        '10_cluster': '3. 10 Buildings',
-        'al_dyar_compound': '4. Al Dyar (493 kWp)',
-        'district_heatmap': '5. District Heatmap'
-      };
-      const tabsEl = document.getElementById('scaleTabs');
-      tabsEl.innerHTML = appData.scenarios.map(s =>
-        `<button class="tab-btn" data-key="${s.key}">${labels[s.key] || s.key}</button>`
-      ).join('');
-      tabsEl.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => selectScenario(btn.dataset.key, true));
-      });
+        const m = appData.metadata;
+        document.getElementById('footerMeta').innerHTML =
+          `<b>Sources:</b> ${m.heights_mode} + OSM | <b>Engine:</b> ${m.optimization_engine || '3D Stage 1+2'} | <b>Terrain:</b> ${m.dem_check} | <b>PVGIS v5.3:</b> ${m.pvout_kwh_kwp_yr} kWh/kWp/yr | <b>Calc CRS:</b> ${m.crs_calc}`;
 
-      const startSc = appData.scenarios.find(s => s.key === activeKey);
-      map = new maplibregl.Map({
-        container: 'map',
-        style: DARK_STYLE,
-        center: [startSc.camera.lon, startSc.camera.lat],
-        zoom: startSc.camera.zoom,
-        pitch: startSc.camera.pitch,
-        bearing: startSc.camera.bearing,
-        antialias: true
-      });
+        const labels = {
+          '1_house': '1. 1 House',
+          '3_houses': '2. 3 Houses',
+          '10_cluster': '3. 10 Buildings',
+          'al_dyar_compound': '4. Al Dyar (493 kWp)',
+          'district_heatmap': '5. District Heatmap'
+        };
+        const tabsEl = document.getElementById('scaleTabs');
+        tabsEl.innerHTML = appData.scenarios.map(s =>
+          `<button class="tab-btn" data-key="${s.key}">${labels[s.key] || s.key}</button>`
+        ).join('');
+        tabsEl.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => selectScenario(btn.dataset.key, true));
+        });
 
-      deckOverlay = new deck.MapboxOverlay({ interleaved: false, layers: [] });
-      map.addControl(deckOverlay);
-      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
+        const startSc = appData.scenarios.find(s => s.key === activeKey);
+        map = new maplibregl.Map({
+          container: 'map',
+          style: DARK_STYLE,
+          center: [startSc.camera.lon, startSc.camera.lat],
+          zoom: startSc.camera.zoom,
+          pitch: startSc.camera.pitch,
+          bearing: startSc.camera.bearing,
+          antialias: true
+        });
 
-      selectScenario(activeKey, false);
-      map.on('load', () => renderDeck(appData.scenarios.find(s => s.key === activeKey)));
-      map.on('style.load', () => renderDeck(appData.scenarios.find(s => s.key === activeKey)));
+        deckOverlay = new deck.MapboxOverlay({ interleaved: false, layers: [] });
+        map.addControl(deckOverlay);
+        map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
 
-      document.getElementById('btnSat').addEventListener('click', e => {
-        showSatellite = !showSatellite;
-        e.target.classList.toggle('on', showSatellite);
-        map.setStyle(showSatellite ? ESRI_STYLE : DARK_STYLE);
-      });
+        selectScenario(activeKey, false);
+        map.on('load', () => renderDeck(appData.scenarios.find(s => s.key === activeKey)));
+        map.on('style.load', () => renderDeck(appData.scenarios.find(s => s.key === activeKey)));
 
-      document.getElementById('btnArcs').addEventListener('click', e => {
-        showArcs = !showArcs;
-        e.target.classList.toggle('on', showArcs);
-        renderDeck(appData.scenarios.find(s => s.key === activeKey));
-      });
+        document.getElementById('btnSat').addEventListener('click', e => {
+          showSatellite = !showSatellite;
+          e.target.classList.toggle('on', showSatellite);
+          map.setStyle(showSatellite ? ESRI_STYLE : DARK_STYLE);
+        });
+
+        document.getElementById('btnArcs').addEventListener('click', e => {
+          showArcs = !showArcs;
+          e.target.classList.toggle('on', showArcs);
+          renderDeck(appData.scenarios.find(s => s.key === activeKey));
+        });
+
+        document.getElementById('btnShade').addEventListener('click', e => {
+          const modes = ['role', 'winter', 'summer'];
+          const modeLabels = { role: 'View: Roles', winter: 'Shade: Winter', summer: 'Shade: Summer' };
+          shadeMode = modes[(modes.indexOf(shadeMode) + 1) % modes.length];
+          e.target.textContent = modeLabels[shadeMode];
+          e.target.classList.toggle('on', shadeMode !== 'role');
+          renderDeck(appData.scenarios.find(s => s.key === activeKey));
+        });
+
+        document.getElementById('btnZones').addEventListener('click', e => {
+          showZones = !showZones;
+          e.target.classList.toggle('on', showZones);
+          renderDeck(appData.scenarios.find(s => s.key === activeKey));
+        });
+
+        document.getElementById('btnCustom').addEventListener('click', e => {
+          customMode = !customMode;
+          e.target.classList.toggle('on', customMode);
+          renderCustomSummary();
+          renderDeck(appData.scenarios.find(s => s.key === activeKey));
+        });
+      } catch (err) {
+        document.getElementById('scalePill').textContent = 'DATA LOAD ERROR';
+        document.getElementById('scTitle').textContent = 'Could Not Load Dashboard';
+        document.getElementById('scSub').textContent = `${err.message}. Run "python -m http.server 8080" inside app/ and check browser console (F12).`;
+      }
     }
 
     init();

@@ -12,6 +12,9 @@ To implement **Roof Pooling** across any user selection—from 1 house or 3 neig
 > [!IMPORTANT]
 > <strong>Coordinate Reference System (CRS) Rule:</strong> Keep incoming web tiles and APIs in <strong>EPSG:4326</strong> (WGS 84) or <strong>EPSG:3857</strong> (Web Mercator) for display, but always reproject your Greater Cairo analysis layers into <strong>EPSG:32636 (WGS 84 / UTM Zone 36N)</strong> before computing roof areas (m²), shadow lengths (m), or cable distances (m).
 
+> [!NOTE]
+> <strong>Production Pipeline Implementation Note:</strong> While the guide below illustrates standard open-source libraries such as `pvlib` and `OSMnx`, the shipped production scripts (`scripts/role1_verify_layers.py`, `scripts/role2_solar_stage1.py`, `scripts/role2_bess_stage2.py`) implement Spencer/NOAA solar geometry + Faiman thermal modeling + `scipy.spatial.cKDTree` 108-ray shading and direct Overpass API queries directly with zero `pvlib`/`osmnx` runtime dependencies.
+
 | Pipeline Layer | Primary Recommended Resource | Backup / Cross-Check Source | Format / Access Method | Cost |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. 3D Buildings & Heights** | Greater Cairo GlobalBuildingAtlas (Prepared Drive Shapefiles) | Overture Maps (GeoParquet) / Google Open Buildings 2.5D | `.shp` / `.geojson` / DuckDB S3 | Free |

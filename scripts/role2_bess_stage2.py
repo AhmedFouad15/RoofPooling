@@ -890,7 +890,12 @@ def main():
         for p in props_list:
             f = json.loads(json.dumps(feat_map[p["rec_idx"]]))
             if is_district:
-                role = "high_roi" if p["solar_score"] >= 75 else ("medium_roi" if p["solar_score"] >= 55 else "shaded")
+                if p["annual_shading_loss_pct"] >= 5.0 or p["solar_score"] < 60:
+                    role = "shaded"
+                elif p["solar_score"] >= 75:
+                    role = "high_roi"
+                else:
+                    role = "medium_roi"
             elif focus_id is not None:
                 role = "shaded_excluded" if p["rec_idx"] == focus_id else "context_neighbor"
             elif p["rec_idx"] in pooled_set:

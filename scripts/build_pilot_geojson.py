@@ -75,6 +75,66 @@ def wgs84_to_utm36n(lat_deg: float, lon_deg: float):
     return easting, northing
 
 
+def utm36n_to_wgs84(easting: float, northing: float):
+    """Exact inverse Snyder Transverse Mercator from EPSG:32636 to WGS84 (lat, lon)."""
+    a = 6378137.0
+    f = 1.0 / 298.257223563
+    e2 = f * (2.0 - f)
+    ep2 = e2 / (1.0 - e2)
+    e1 = (1.0 - math.sqrt(1.0 - e2)) / (1.0 + math.sqrt(1.0 - e2))
+    k0 = 0.9996
+    lon0 = math.radians(33.0)
+    x = easting - 500000.0
+    m = northing / k0
+    mu = m / (a * (1.0 - e2 / 4.0 - 3.0 * e2**2 / 64.0 - 5.0 * e2**3 / 256.0))
+    phi1 = (
+        mu
+        + (3.0 * e1 / 2.0 - 27.0 * e1**3 / 32.0) * math.sin(2.0 * mu)
+        + (21.0 * e1**2 / 16.0 - 55.0 * e1**4 / 32.0) * math.sin(4.0 * mu)
+        + (151.0 * e1**3 / 96.0) * math.sin(6.0 * mu)
+    )
+    c1 = ep2 * math.cos(phi1)**2
+    t1 = math.tan(phi1)**2
+    n1 = a / math.sqrt(1.0 - e2 * math.sin(phi1)**2)
+    r1 = a * (1.0 - e2) / ((1.0 - e2 * math.sin(phi1)**2) ** 1.5)
+    d = x / (n1 * k0)
+    lat = phi1 - (n1 * math.tan(phi1) / r1) * (
+        d**2 / 2.0
+        - (5.0 + 3.0 * t1 + 10.0 * c1 - 4.0 * c1**2 - 9.0 * ep2) * d**4 / 24.0
+        + (61.0 + 90.0 * t1 + 298.0 * c1 + 45.0 * t1**2 - 252.0 * ep2 - 3.0 * c1**2) * d**6 / 720.0
+    )
+    lon = lon0 + (
+        d
+        - (1.0 + 2.0 * t1 + c1) * d**3 / 6.0
+        + (5.0 - 2.0 * c1 + 28.0 * t1 - 3.0 * c1**2 + 8.0 * ep2 + 24.0 * t1**2) * d**5 / 120.0
+    ) / math.cos(phi1)
+    return math.degrees(lat), math.degrees(lon)
+
+
+def load_open_zones_wgs84(site_filter: str = None):
+    """Load EPSG:32636 open/parking/pool constraint polygons and convert to WGS84 GeoJSON features."""
+    path = os.path.join(ROLE1_DIR, "open_parking_zones_utm36n.geojson")
+    if not os.path.exists(path):
+        return []
+    feats = json.load(open(path, "r", encoding="utf-8")).get("features", [])
+    out = []
+    for f in feats:
+        p = f["properties"]
+        if site_filter and p.get("site") != site_filter:
+            continue
+        ring = f["geometry"]["coordinates"][0]
+        wgs_ring = []
+        for ue, un in ring:
+            lat, lon = utm36n_to_wgs84(ue, un)
+            wgs_ring.append([round(lon, 7), round(lat, 7)])
+        out.append({
+            "type": "Feature",
+            "geometry": {"type": "Polygon", "coordinates": [wgs_ring]},
+            "properties": p,
+        })
+    return out
+
+
 def polygon_centroid_and_area_m2(coords_lonlat):
     pts_m = [wgs84_to_utm36n(lat, lon) for lon, lat in coords_lonlat]
     if len(pts_m) < 3:
@@ -279,15 +339,20 @@ def extract_roads_and_zones(elements):
     return road_pts, road_coords_lonlat, road_lines, zones
 
 
-def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids, bess_site, kpis, focus_id=None, road_lines=None, zoom=16.2):
+def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids, bess_site, kpis, focus_id=None, road_lines=None, open_zones=None, zoom=16.2):
     features = []
     arcs = []
     pooled_set = set(pooled_ids)
     for b in all_bldgs:
-        if b.get("role_override"):
+        if key == "district_heatmap":
+            if b["shading_loss_pct"] >= 5.0 or b["solar_score"] < 60:
+                role = "shaded"
+            elif b["solar_score"] >= 75:
+                role = "high_roi"
+            else:
+                role = "medium_roi"
+        elif b.get("role_override"):
             role = b["role_override"]
-        elif key == "district_heatmap":
-            role = "high_roi" if b["solar_score"] >= 75 else ("medium_roi" if b["solar_score"] >= 55 else "shaded")
         elif key == "1_house":
             role = "shaded_excluded" if b["id"] == focus_id else "context_neighbor"
         elif b["id"] in pooled_set:
@@ -357,6 +422,7 @@ def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids
         "camera": {"lon": round(center_lon, 6), "lat": round(center_lat, 6), "zoom": zoom, "pitch": 50, "bearing": -16},
         "geojson": {"type": "FeatureCollection", "features": features},
         "roads": local_roads,
+        "open_zones": {"type": "FeatureCollection", "features": open_zones or []},
         "bess": bess_site,
         "arcs": arcs,
         "kpis": kpis,
@@ -441,6 +507,17 @@ def enrich_bess_with_role2(scenario_key: str, bess_site: dict) -> dict:
         if cab:
             h = cab["constrained_optimal_hub"]
             ca = cab["cable_audit"]
+            feeders_wgs = []
+            for fdr in ca.get("feeders", []):
+                flat, flon = utm36n_to_wgs84(fdr["host_utm"][0], fdr["host_utm"][1])
+                feeders_wgs.append({
+                    "source": [round(flon, 6), round(flat, 6)],
+                    "target": [h["lon"], h["lat"]],
+                    "kwp": fdr["kwp"],
+                    "cable_spec": fdr["cable_spec"],
+                    "vdrop_pct": fdr["vdrop_pct"],
+                    "conductor_len_m": fdr["conductor_len_m"],
+                })
             bess_site = {
                 "lon": h["lon"],
                 "lat": h["lat"],
@@ -456,6 +533,8 @@ def enrich_bess_with_role2(scenario_key: str, bess_site: dict) -> dict:
                 "max_vdrop_pct": ca["max_vdrop_pct"],
                 "annual_i2r_loss_pct": ca["annual_i2r_loss_pct"],
                 "shared_street_trench_m": ca["shared_street_trench_m"],
+                "total_conductor_m": ca["total_conductor_m"],
+                "feeders": feeders_wgs,
                 "marker_radius_m": 6.0 if scenario_key == "al_dyar_compound" else 4.0,
                 "marker_height_m": 9.0 if scenario_key == "al_dyar_compound" else 6.5,
             }
@@ -481,12 +560,17 @@ def main():
     fs_road_pts, fs_road_coords, fs_road_lines, fs_zones = extract_roads_and_zones(fs_raw)
     ad_road_pts, ad_road_coords, ad_road_lines, ad_zones = extract_roads_and_zones(ad_raw)
 
+    ad_zones_wgs = load_open_zones_wgs84("al_dyar")
+    fs_zones_wgs = load_open_zones_wgs84("fifth_settlement")
+    all_zones_wgs = ad_zones_wgs + fs_zones_wgs
+
     r2_s1 = load_role2_scale("scale1_1_house.geojson")
     r2_s2 = load_role2_scale("scale2_3_houses.geojson")
     r2_s3 = load_role2_scale("scale3_10_cluster.geojson")
     r2_s4 = load_role2_scale("scale4_al_dyar_compound.geojson")
     r2_s5 = load_role2_scale("scale5_district_heatmap.geojson")
 
+    rep_days_24h = {}
     if r2_s1 and r2_s2 and r2_s3 and r2_s4 and r2_s5:
         solo_with_ctx, _, solo_focus_id = r2_s1
         solo_b = [b for b in solo_with_ctx if b["id"] == solo_focus_id][0]
@@ -506,7 +590,9 @@ def main():
         ad_bess = enrich_bess_with_role2("al_dyar_compound", find_optimal_bess_site(ad_pooled, ad_bldgs, ad_zones, ad_road_pts, ad_road_coords))
 
         district_bldgs, _, _ = r2_s5
-        disp_all = json.load(open(os.path.join(ROLE2_DIR, "role2_stage2_bess_dispatch_8760.json"), encoding="utf-8")).get("scenarios", {})
+        disp_json = json.load(open(os.path.join(ROLE2_DIR, "role2_stage2_bess_dispatch_8760.json"), encoding="utf-8"))
+        disp_all = disp_json.get("scenarios", {})
+        rep_days_24h = disp_json.get("al_dyar_representative_24h_days", {})
         sw_data = json.load(open(os.path.join(ROLE2_DIR, "role2_bess_sizing_sweep.json"), encoding="utf-8")).get("sweep", [])
         cab_sites = json.load(open(os.path.join(ROLE2_DIR, "role2_bess_siting_cable_audit.json"), encoding="utf-8")).get("sites", {})
     else:
@@ -556,18 +642,17 @@ def main():
         district_bldgs = fs3_bldgs + ad_bldgs
         disp_all, sw_data, cab_sites = {}, [], {}
 
-    def calc_irr_pb(tot_capex, sc_cap, bc_cap, util_kwh, pks_kw=0.0, dcred=False, liq=True):
-        ppa = 2.79 * 0.80
+    def calc_irr_pb(tot_capex, sc_cap, bc_cap, util_kwh, pks_kw=0.0, dcred=False, liq=True, ppa_rate=2.79 * 0.80, host_share=0.10):
         dc1 = (pks_kw * 150.0 * 12.0) if dcred else 0.0
         cfs = [-tot_capex]
         cum = -tot_capex
         pb = None
         for y in range(1, 26):
             gen = util_kwh * ((1.0 - 0.005) ** (y - 1))
-            gross = gen * ppa * ((1.0 + 0.06) ** (y - 1)) + dc1 * ((1.0 + 0.04) ** (y - 1))
+            gross = gen * ppa_rate * ((1.0 + 0.06) ** (y - 1)) + dc1 * ((1.0 + 0.04) ** (y - 1))
             om = (sc_cap + bc_cap) * 0.012 * ((1.0 + 0.03) ** (y - 1))
             rep = (bc_cap * 0.50) if (bc_cap > 0 and y in ([10] if liq else [7, 14])) else 0.0
-            net = gross - gross * 0.10 - om - rep
+            net = gross - gross * host_share - om - rep
             prev = cum
             cum += net
             if pb is None and cum >= 0:
@@ -593,8 +678,10 @@ def main():
     s1_bess = float(d1.get("e_bess_kwh", 5.0))
     s1_pv = float(d1.get("pv_annual_kwh", round(s1_kwp * PVOUT_NEW_CAIRO * (1.0 - solo_b["shading_loss_pct"] / 100.0), 1)))
     s1_util = s1_pv - float(d1.get("grid_export_surplus_kwh", s1_pv * 0.44))
-    s1_capex = round(s1_kwp * 17000.0 + s1_bess * 15000.0)
-    s1_co2 = round(s1_pv * GRID_EF / 1000.0, 1)
+    s1_sc, s1_bc = s1_kwp * 17000.0, s1_bess * 15000.0
+    s1_capex = round(s1_sc + s1_bc)
+    s1_pb, s1_irr = calc_irr_pb(s1_capex, s1_sc, s1_bc, s1_util, pks_kw=0.0, dcred=False, liq=False, ppa_rate=2.74, host_share=0.0)
+    s1_co2 = round(s1_util * GRID_EF / 1000.0, 2)
     s1_sav = round(s1_util * 2.74)
 
     s2_bess_kwh = float(d3.get("e_bess_kwh", 40.0))
@@ -602,7 +689,7 @@ def main():
     s2_sc, s2_bc = three_kwp * 14500.0, s2_bess_kwh * 12500.0
     s2_capex = round(s2_sc + s2_bc + s2_cab)
     s2_pv = float(d3.get("pv_annual_kwh", round(three_kwp * PVOUT_NEW_CAIRO, 1)))
-    s2_pb, s2_irr = calc_irr_pb(s2_capex, s2_sc, s2_bc, s2_pv, float(d3.get("peak_kw_shaved", 9.0)), dcred=True, liq=True)
+    s2_pb, s2_irr = calc_irr_pb(s2_capex, s2_sc, s2_bc, s2_pv, float(d3.get("peak_kw_shaved", 9.0)), dcred=True, liq=True, ppa_rate=2.74 * 0.80)
     s2_co2 = round(s2_pv * GRID_EF / 1000.0, 1)
 
     s3_bess_kwh = float(d10.get("e_bess_kwh", 120.0))
@@ -610,7 +697,7 @@ def main():
     s3_sc, s3_bc = ten_kwp * 14500.0, s3_bess_kwh * 12500.0
     s3_capex = round(s3_sc + s3_bc + s3_cab)
     s3_pv = float(d10.get("pv_annual_kwh", round(ten_kwp * PVOUT_NEW_CAIRO, 1)))
-    s3_pb, s3_irr = calc_irr_pb(s3_capex, s3_sc, s3_bc, s3_pv, float(d10.get("peak_kw_shaved", 39.4)), dcred=True, liq=True)
+    s3_pb, s3_irr = calc_irr_pb(s3_capex, s3_sc, s3_bc, s3_pv, float(d10.get("peak_kw_shaved", 39.4)), dcred=True, liq=True, ppa_rate=2.74 * 0.80)
     s3_co2 = round(s3_pv * GRID_EF / 1000.0, 1)
 
     s4_pv = float(dad.get("pv_annual_kwh", round(acc_kwp * PVOUT_NEW_CAIRO, 1)))
@@ -631,6 +718,7 @@ def main():
         bess_site=None,
         focus_id=solo_b["id"],
         road_lines=fs_road_lines,
+        open_zones=fs_zones_wgs,
         zoom=18.0,
         kpis={
             "buildings_total": 1,
@@ -638,10 +726,10 @@ def main():
             "solar_kwp": f"{s1_kwp:.1f} kWp (Actual GBA)",
             "bess_kwh": f"{s1_bess:.0f} kWh Home Pack (Air)",
             "capex_egp": f"{s1_capex:,.0f} EGP (${round(s1_capex/54.0):,})",
-            "payback_yrs": "10.2 yrs (Un-pooled)",
-            "irr_pct": "7.4% (Un-pooled)",
+            "payback_yrs": f"{s1_pb:.2f} yrs (6% esc.)",
+            "irr_pct": f"{s1_irr:.2f}% (Un-pooled)",
             "annual_savings_egp": f"{s1_sav:,.0f} EGP/yr Self-Cons.",
-            "co2_tons_yr": f"{s1_co2} tons/yr",
+            "co2_tons_yr": f"{s1_co2:.2f} tons/yr (Self-Cons.)",
             "verdict": f"GBA Shading: {solo_b['shading_loss_pct']}% avg (Winter {solo_b.get('winter_shading_pct', solo_b['shading_loss_pct'])}%) — Pooling Recommended",
             "regulatory": "Residential Tier 7 (2.74 EGP/kWh)",
         },
@@ -656,6 +744,7 @@ def main():
         pooled_ids=three_pooled_ids,
         bess_site=three_bess,
         road_lines=fs_road_lines,
+        open_zones=fs_zones_wgs,
         zoom=17.6,
         kpis={
             "buildings_total": 3,
@@ -665,10 +754,10 @@ def main():
             "capex_egp": f"{s2_capex:,.0f} EGP (${round(s2_capex/54.0):,})",
             "payback_yrs": f"{s2_pb:.2f} yrs (EaaS)",
             "irr_pct": f"{s2_irr:.2f}% EaaS IRR",
-            "annual_savings_egp": f"{round(s2_pv * 2.79 * 0.20):,.0f} EGP/yr Residents (-20%)",
+            "annual_savings_egp": f"{round(s2_pv * 2.74 * 0.20):,.0f} EGP/yr Residents (-20%)",
             "co2_tons_yr": f"{s2_co2} tons/yr",
             "verdict": f"Peak Grid Shave -{three_bess.get('peak_kw_shave_pct', 32.3)}% | SCR {three_bess.get('scr_pct', 55.3)}% | IEC ΔV {three_bess.get('max_vdrop_pct', 0.43)}%",
-            "regulatory": "Private Cluster / Shared Metering Target",
+            "regulatory": "Residential Tier 7 (2.74 EGP/kWh)",
         },
     )
 
@@ -681,6 +770,7 @@ def main():
         pooled_ids=ten_pooled_ids,
         bess_site=ten_bess,
         road_lines=fs_road_lines,
+        open_zones=fs_zones_wgs,
         zoom=17.1,
         kpis={
             "buildings_total": 10,
@@ -690,10 +780,10 @@ def main():
             "capex_egp": f"{s3_capex:,.0f} EGP (${round(s3_capex/54.0):,})",
             "payback_yrs": f"{s3_pb:.2f} yrs (EaaS)",
             "irr_pct": f"{s3_irr:.2f}% EaaS IRR",
-            "annual_savings_egp": f"{round(s3_pv * 2.79 * 0.20):,.0f} EGP/yr Residents (-20%)",
+            "annual_savings_egp": f"{round(s3_pv * 2.74 * 0.20):,.0f} EGP/yr Residents (-20%)",
             "co2_tons_yr": f"{s3_co2} tons/yr",
             "verdict": f"Peak Grid Shave -{ten_bess.get('peak_kw_shave_pct', 36.0)}% | SCR {ten_bess.get('scr_pct', 62.1)}% | IEC ΔV {ten_bess.get('max_vdrop_pct', 1.21)}%",
-            "regulatory": "Law 87/2015 Exempt (< 500 kW)",
+            "regulatory": "Law 87/2015 Exempt (< 500 kW, 2.74 Tier 7)",
         },
     )
 
@@ -706,6 +796,7 @@ def main():
         pooled_ids=ad_pooled_ids,
         bess_site=ad_bess,
         road_lines=ad_road_lines,
+        open_zones=ad_zones_wgs,
         zoom=15.0,
         kpis={
             "buildings_total": len(ad_bldgs),
@@ -716,13 +807,16 @@ def main():
             "payback_yrs": f"{s4_pb:.2f} yrs (EaaS)",
             "irr_pct": f"{s4_irr:.2f}% EaaS (Ph1: {s4_irr_ph1:.2f}%)",
             "annual_savings_egp": f"{s4_sav:,.0f} EGP/yr Residents (-20%)",
-            "co2_tons_yr": f"{s4_co2} tons/yr",
+            "co2_tons_yr": f"{s4_co2} tons/yr (Full Pool)",
             "verdict": f"SCR {ad_bess.get('scr_pct', 65.1)}% | Peak -{ad_bess.get('peak_kw_shave_pct', 25.1)}% | IEC ΔV {ad_bess.get('max_vdrop_pct', 2.21)}% <= 3%",
             "regulatory": "Circular 3/2023 Self-Consumption (< 500 kW)",
         },
     )
+    if rep_days_24h:
+        ad_s["rep_days_24h"] = rep_days_24h
 
-    dist_kwp = round(sum(b["kwp_potential"] for b in district_bldgs if b["solar_score"] >= 75), 0)
+    dist_high_roi = [b for b in district_bldgs if b["shading_loss_pct"] < 5.0 and b["solar_score"] >= 75]
+    dist_kwp = round(sum(b["kwp_potential"] for b in dist_high_roi), 0)
     dist_kwh = round(dist_kwp * PVOUT_NEW_CAIRO, 0)
     dist_co2 = round(dist_kwh * GRID_EF / 1000.0, 0)
 
@@ -735,10 +829,11 @@ def main():
         pooled_ids=[],
         bess_site=None,
         road_lines=fs_road_lines + ad_road_lines,
+        open_zones=all_zones_wgs,
         zoom=14.1,
         kpis={
             "buildings_total": len(district_bldgs),
-            "pooled_hosts": sum(1 for b in district_bldgs if b["solar_score"] >= 75),
+            "pooled_hosts": len(dist_high_roi),
             "solar_kwp": f"{dist_kwp:,.0f} kWp Bankable",
             "bess_kwh": f"{dist_kwp:,.0f} kWh Aggregated VPP",
             "capex_egp": "30-Second SaaS Pipeline Scan",
@@ -766,7 +861,12 @@ def main():
     }
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(payload, f)
-    print(f"Generated {OUT_PATH} ({os.path.getsize(OUT_PATH)/1024:.1f} KB)")
+    js_path = os.path.join(os.path.dirname(OUT_PATH), "scenarios.js")
+    with open(js_path, "w", encoding="utf-8") as f:
+        f.write("window.SCENARIOS_DATA = ")
+        json.dump(payload, f)
+        f.write(";\n")
+    print(f"Generated {OUT_PATH} ({os.path.getsize(OUT_PATH)/1024:.1f} KB) + scenarios.js")
     for s in payload["scenarios"]:
         print(f"  - {s['key']}: {s['kpis']['buildings_total']} bldgs | pooled={s['kpis']['pooled_hosts']} | BESS={s['bess']['zone_label'] if s['bess'] else 'N/A'} | {s['kpis']['solar_kwp']}")
 

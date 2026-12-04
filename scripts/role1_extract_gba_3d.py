@@ -22,12 +22,25 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PILOT_DATA_DIR = os.path.join(BASE_DIR, "data", "pilot_new_cairo")
 OUT_DIR = os.path.join(BASE_DIR, "data", "role1_geospatial")
 DEFAULT_LOCAL_CACHE = os.path.join(BASE_DIR, ".gba_cache")
+PARENT_DIR = os.path.dirname(BASE_DIR)
 LEGACY_SCRATCH_CACHE = r"C:\Users\Ahmed\.gemini\antigravity-cli\brain\7e809c14-74b6-4335-a01c-29e05abb6eb9\scratch\gba_cache"
-CACHE_DIR = os.environ.get("GBA_CACHE_DIR") or (
-    LEGACY_SCRATCH_CACHE
-    if os.path.exists(os.path.join(LEGACY_SCRATCH_CACHE, "1.shp"))
-    else DEFAULT_LOCAL_CACHE
-)
+
+
+def resolve_local_gba_file(filename: str) -> str:
+    """Resolve 1.shp / 1.dbf from GBA_CACHE_DIR, repo root, parent dir, or .gba_cache."""
+    candidates = [
+        os.environ.get("GBA_CACHE_DIR"),
+        DEFAULT_LOCAL_CACHE,
+        BASE_DIR,
+        PARENT_DIR,
+        LEGACY_SCRATCH_CACHE,
+    ]
+    for folder in candidates:
+        if folder:
+            p = os.path.join(folder, filename)
+            if os.path.exists(p):
+                return p
+    return os.path.join(os.environ.get("GBA_CACHE_DIR") or DEFAULT_LOCAL_CACHE, filename)
 
 SHP_FILE_ID = "1vJFB3XCnZisfNh_7F-seMRzM5YEvJ6vf"  # 1.shp (363,951,428 bytes)
 DBF_FILE_ID = "1Syo_zb8m4jy3O9q6cOJqAJfb57Rvzj0f"  # 1.dbf (1,981,622,735 bytes)
@@ -230,8 +243,39 @@ def stream_parse_shp(shp_path: str):
     return matched, total_records
 
 
-def fetch_dbf_attributes_range(dbf_file_id: str, rec_indices):
-    """Fetch ONLY matched DBF records via coalesced HTTP 206 byte-range requests."""
+def parse_dbf_record(rec: bytes) -> dict:
+    """Decode one dBase IV record (source, id, region, height, var)."""
+    src = rec[1:255].decode("utf-8", "ignore").strip()
+    gid = rec[255:509].decode("utf-8", "ignore").strip()
+    reg = rec[509:763].decode("utf-8", "ignore").strip()
+    h_str = rec[763:787].decode("ascii", "ignore").strip()
+    v_str = rec[787:811].decode("ascii", "ignore").strip()
+    h_val = float(h_str) if h_str and h_str != "*" else None
+    v_val = float(v_str) if v_str and v_str != "*" else None
+    return {
+        "gba_source": src,
+        "gba_id": gid,
+        "gba_region": reg,
+        "height_m": round(h_val, 2) if h_val is not None else None,
+        "height_var": round(v_val, 2) if v_val is not None else None,
+    }
+
+
+def fetch_dbf_attributes_range(dbf_file_id: str, rec_indices, local_dbf_path: str = None):
+    """Read matched DBF records from local 1.dbf if present, else via coalesced HTTP 206 Range requests."""
+    sorted_idx = sorted(set(rec_indices))
+    if local_dbf_path and os.path.exists(local_dbf_path):
+        print(f"Reading {len(sorted_idx):,} DBF records locally from {local_dbf_path}...")
+        attrs = {}
+        with open(local_dbf_path, "rb") as f:
+            hdr_bytes = f.read(512)
+            nrec, hlen, rlen = struct.unpack("<IHH", hdr_bytes[4:12])
+            print(f"1.dbf header verified: nrec={nrec:,}, hlen={hlen}, rlen={rlen}")
+            for idx in sorted_idx:
+                f.seek(hlen + idx * rlen)
+                attrs[idx] = parse_dbf_record(f.read(rlen))
+        return attrs, nrec
+
     dl_url = get_drive_confirmed_url(dbf_file_id)
     # Read 512-byte header first to confirm hlen, rlen, nrec
     req_hdr = urllib.request.Request(dl_url, headers={"User-Agent": "Mozilla/5.0", "Range": "bytes=0-511"})
@@ -239,7 +283,6 @@ def fetch_dbf_attributes_range(dbf_file_id: str, rec_indices):
     nrec, hlen, rlen = struct.unpack("<IHH", hdr_bytes[4:12])
     print(f"1.dbf header verified: nrec={nrec:,}, hlen={hlen}, rlen={rlen}")
 
-    sorted_idx = sorted(set(rec_indices))
     # Coalesce byte ranges if gap <= 128 KB and chunk <= 4 MB
     ranges = []
     cur_start = sorted_idx[0]
@@ -267,22 +310,7 @@ def fetch_dbf_attributes_range(dbf_file_id: str, rec_indices):
         for idx in sorted_idx:
             if s_idx <= idx <= e_idx:
                 off = (idx - s_idx) * rlen
-                rec = buf[off:off + rlen]
-                # rec[0] is deletion flag; fields: source(254), id(254), region(254), height(24), var(24)
-                src = rec[1:255].decode("utf-8", "ignore").strip()
-                gid = rec[255:509].decode("utf-8", "ignore").strip()
-                reg = rec[509:763].decode("utf-8", "ignore").strip()
-                h_str = rec[763:787].decode("ascii", "ignore").strip()
-                v_str = rec[787:811].decode("ascii", "ignore").strip()
-                h_val = float(h_str) if h_str and h_str != "*" else None
-                v_val = float(v_str) if v_str and v_str != "*" else None
-                attrs[idx] = {
-                    "gba_source": src,
-                    "gba_id": gid,
-                    "gba_region": reg,
-                    "height_m": round(h_val, 2) if h_val is not None else None,
-                    "height_var": round(v_val, 2) if v_val is not None else None,
-                }
+                attrs[idx] = parse_dbf_record(buf[off:off + rlen])
     print(f"Downloaded {total_dl / (1024*1024):.2f} MB via Range requests (out of 1,890 MB full 1.dbf).")
     return attrs, nrec
 
@@ -412,14 +440,15 @@ def spatial_join_osm_to_gba(gba_records):
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    shp_cache = os.path.join(CACHE_DIR, "1.shp")
+    shp_cache = resolve_local_gba_file("1.shp")
+    dbf_cache = resolve_local_gba_file("1.dbf")
     download_file_cached(SHP_FILE_ID, shp_cache, expected_bytes=363951428)
 
     matched, total_shp_records = stream_parse_shp(shp_cache)
     if not matched:
         raise RuntimeError("No buildings matched pilot bounding box!")
 
-    attrs, total_dbf_records = fetch_dbf_attributes_range(DBF_FILE_ID, [m["rec_idx"] for m in matched])
+    attrs, total_dbf_records = fetch_dbf_attributes_range(DBF_FILE_ID, [m["rec_idx"] for m in matched], local_dbf_path=dbf_cache)
     polys = load_boundary_polys()
 
     al_dyar_recs = []
