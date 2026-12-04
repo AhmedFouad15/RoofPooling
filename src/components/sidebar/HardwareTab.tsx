@@ -14,6 +14,7 @@ import type { HardwareIcon, HardwareItem, Role2HardwarePayload } from '../../typ
 interface HardwareTabProps {
   hardware: Role2HardwarePayload;
   scenarioKey: string;
+  maxVdropPct?: number;
 }
 
 type IconComponent = React.ComponentType<{ className?: string }>;
@@ -100,7 +101,11 @@ function buildBomText(hardware: Role2HardwarePayload) {
   return lines.join('\n');
 }
 
-export const HardwareTab: React.FC<HardwareTabProps> = ({ hardware, scenarioKey }) => {
+export const HardwareTab: React.FC<HardwareTabProps> = ({
+  hardware,
+  scenarioKey,
+  maxVdropPct = 2.46,
+}) => {
   const [copied, setCopied] = useState(false);
   const isReferenceScale = scenarioKey === 'al_dyar_compound';
 
@@ -233,7 +238,7 @@ export const HardwareTab: React.FC<HardwareTabProps> = ({ hardware, scenarioKey 
             {hardware.reference_design.pooled_hosts} feeders
           </p>
           <p className="font-mono text-[9px] text-slate-400">
-            max ΔV 2.21% · IEC pass
+            max ΔV {maxVdropPct.toFixed(2)}% · IEC pass
           </p>
         </div>
       </div>

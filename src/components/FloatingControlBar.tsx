@@ -1,5 +1,5 @@
 import React from 'react';
-import { Crosshair, HelpCircle, Layers, Lock, Satellite, ShieldCheck, Zap } from 'lucide-react';
+import { Building2, ChevronDown, Compass, Crosshair, HelpCircle, Lock, Satellite, ShieldCheck, Zap } from 'lucide-react';
 import type { UserRole } from '../types/geospatial';
 
 export interface ScaleTabItem {
@@ -10,7 +10,7 @@ export interface ScaleTabItem {
 
 interface FloatingControlBarProps {
   activeRole: UserRole;
-  onChangeRole: (role: UserRole) => void;
+  onOpenRoleModal: () => void;
   scales: ScaleTabItem[];
   activeScaleKey: string;
   onSelectScale: (key: string) => void;
@@ -25,15 +25,30 @@ interface FloatingControlBarProps {
   onChangeCompoundRoleFilter: (filter: string) => void;
 }
 
-const ROLE_OPTIONS: { value: UserRole; label: string; scopeHint: string }[] = [
-  { value: 'solar_company', label: 'Solar EPC (Full Access)', scopeHint: 'All 5 Scales + Area Analyzer' },
-  { value: 'compound_rep', label: 'Compound Rep (Al Dyar)', scopeHint: 'Locked: Al Dyar Compound' },
-  { value: 'developer', label: 'Developer (5th Sett.)', scopeHint: 'Locked: 5th Settlement Parcel' },
-];
+const ROLE_META: Record<
+  UserRole,
+  { label: string; badgeClass: string; icon: React.FC<{ className?: string }> }
+> = {
+  solar_company: {
+    label: 'Solar EPC (Full Access)',
+    badgeClass: 'border-emerald-500/45 bg-emerald-500/12 text-emerald-200 hover:border-emerald-400',
+    icon: ShieldCheck,
+  },
+  compound_rep: {
+    label: 'HOA Rep (Al Dyar)',
+    badgeClass: 'border-blue-500/45 bg-blue-500/12 text-blue-200 hover:border-blue-400',
+    icon: Building2,
+  },
+  developer: {
+    label: 'Developer (4 Sites)',
+    badgeClass: 'border-amber-500/45 bg-amber-500/12 text-amber-200 hover:border-amber-400',
+    icon: Compass,
+  },
+};
 
 export const FloatingControlBar: React.FC<FloatingControlBarProps> = ({
   activeRole,
-  onChangeRole,
+  onOpenRoleModal,
   scales,
   activeScaleKey,
   onSelectScale,
@@ -47,6 +62,9 @@ export const FloatingControlBar: React.FC<FloatingControlBarProps> = ({
   compoundRoleFilter,
   onChangeCompoundRoleFilter,
 }) => {
+  const activeRoleMeta = ROLE_META[activeRole];
+  const RoleIcon = activeRoleMeta.icon;
+
   return (
     <header className="fixed top-[14px] left-4 right-[428px] z-20 flex flex-wrap items-center gap-2.5 rounded-[10px] border border-slate-400/20 bg-[#0F1724]/92 px-3.5 py-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.48)] backdrop-blur-md">
       {/* Brand Block */}
@@ -68,7 +86,7 @@ export const FloatingControlBar: React.FC<FloatingControlBarProps> = ({
               key={tab.key}
               type="button"
               disabled={tab.locked}
-              title={tab.locked ? 'Restricted to Solar EPC role' : tab.label}
+              title={tab.locked ? 'Restricted to Solar EPC SaaS role' : tab.label}
               onClick={() => !tab.locked && onSelectScale(tab.key)}
               className={`flex items-center gap-1 rounded-[7px] border px-2.5 py-1.5 text-[11.5px] font-semibold transition-all whitespace-nowrap shrink-0 ${
                 tab.locked
@@ -109,25 +127,19 @@ export const FloatingControlBar: React.FC<FloatingControlBarProps> = ({
         )}
       </div>
 
-      {/* Action Toggles & Role Access Selector */}
+      {/* Action Toggles & Role Workspace Portal Button */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {/* Role Access Portal Switcher */}
-        <div className="relative flex items-center">
-          <ShieldCheck className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-emerald-400" />
-          <select
-            aria-label="User Role Access"
-            value={activeRole}
-            onChange={(e) => onChangeRole(e.target.value as UserRole)}
-            className="h-[30px] appearance-none rounded-[7px] border border-slate-400/25 bg-slate-900/90 pl-7 pr-6 text-[11px] font-semibold text-slate-100 outline-none transition-colors hover:border-emerald-500/60 focus:border-emerald-400 cursor-pointer"
-          >
-            {ROLE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value} className="bg-[#0F1724] text-slate-100">
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <Layers className="pointer-events-none absolute right-2 h-3 w-3 text-slate-400" />
-        </div>
+        <button
+          type="button"
+          onClick={onOpenRoleModal}
+          aria-label="Open Role Workspace Selector"
+          title="Switch Role Workspace (HOA Rep, Developer, Solar EPC)"
+          className={`flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1.5 text-[11px] font-semibold transition-all whitespace-nowrap cursor-pointer ${activeRoleMeta.badgeClass}`}
+        >
+          <RoleIcon className="h-3.5 w-3.5 shrink-0" />
+          <span>{activeRoleMeta.label}</span>
+          <ChevronDown className="h-3 w-3 opacity-75" />
+        </button>
 
         {/* Solar EPC Area Selector Toggle */}
         {activeRole === 'solar_company' && (

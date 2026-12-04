@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Bar,
   CartesianGrid,
@@ -15,17 +15,127 @@ import {
   THERMAL_COMPARISON,
   VERIFIED_24H_PROFILES,
   VERIFIED_BESS_SWEEP,
+  type HourlyDispatchRow,
+  type VerifiedSweepPoint,
 } from '../../data/verifiedRole2Data';
+import type { RepresentativeDay24h, Role2AnalyticsPayload } from '../../types/geospatial';
 
-export const DispatchSizingTab: React.FC = () => {
+interface DispatchSizingTabProps {
+  analyticsData?: Role2AnalyticsPayload | null;
+}
+
+function mapDayToRows(day: RepresentativeDay24h): { rows: HourlyDispatchRow[]; peakCapKw: number } {
+  const rows: HourlyDispatchRow[] = day.hours_eet.map((h, i) => ({
+    hour: `${String(h).padStart(2, '0')}:00`,
+    hourNum: h,
+    pv_kw: day.pv_kw[i] ?? 0,
+    load_kw: day.load_kw[i] ?? 0,
+    bess_chg_kw: day.bess_chg_kw[i] ?? 0,
+    bess_dis_kw: day.bess_dis_kw[i] ?? 0,
+    grid_import_kw: day.grid_import_kw[i] ?? 0,
+    soc_pct: day.soc_pct[i] ?? 10,
+  }));
+  const eveningSlice = rows.filter((r) => r.hourNum >= 17 && r.hourNum <= 22);
+  const peakCapKw =
+    eveningSlice.length > 0
+      ? Number(Math.max(...eveningSlice.map((r) => r.grid_import_kw)).toFixed(1))
+      : 0;
+  return { rows, peakCapKw };
+}
+
+export const DispatchSizingTab: React.FC<DispatchSizingTabProps> = ({ analyticsData }) => {
   const [season, setSeason] = useState<'summer' | 'winter'>('summer');
-  // Default index 5 => 490 kWh Pareto Knee
-  const [sweepIdx, setSweepIdx] = useState<number>(5);
   const [coolingMode, setCoolingMode] = useState<'liquid' | 'air'>('liquid');
 
-  const profile = VERIFIED_24H_PROFILES[season];
-  const sweepPoint = VERIFIED_BESS_SWEEP[sweepIdx];
-  const thermal = THERMAL_COMPARISON[coolingMode];
+  // Prefer live backend BESS sizing sweep from /api/analytics
+  const sweepData = useMemo<VerifiedSweepPoint[]>(() => {
+    const live = analyticsData?.bessSweep?.sweep;
+    if (live && live.length > 0) {
+      return live.map((row) => ({
+        bess_kwh: row.bess_kwh,
+        scr_pct: row.scr_pct,
+        ssr_pct: row.ssr_pct,
+        peak_kw_shaved: row.peak_kw_shaved,
+        peak_kw_shave_pct: row.peak_kw_shave_pct,
+        evening_kwh_shave_pct: row.evening_kwh_shave_pct,
+        backup_autonomy_hrs: row.backup_autonomy_hrs,
+        efc_per_yr: row.efc_per_yr,
+        total_capex_egp: row.total_capex_compact_cable_egp,
+        ph1_pb: row.phase1_zero_export_payback_yrs,
+        ph1_irr: row.phase1_zero_export_irr_pct,
+        full_pb: row.compound_full_payback_yrs,
+        full_irr: row.compound_full_irr_pct,
+      }));
+    }
+    return VERIFIED_BESS_SWEEP;
+  }, [analyticsData]);
+
+  const defaultKneeIdx = useMemo(() => {
+    const idx = sweepData.findIndex((p) => p.bess_kwh === 490);
+    return idx >= 0 ? idx : Math.min(5, sweepData.length - 1);
+  }, [sweepData]);
+
+  const [sweepIdx, setSweepIdx] = useState<number>(defaultKneeIdx);
+  const clampedSweepIdx = Math.min(sweepIdx, sweepData.length - 1);
+  const sweepPoint = sweepData[clampedSweepIdx];
+
+  // Prefer live backend 24h representative dispatch curves from /api/analytics
+  const profile = useMemo(() => {
+    const days = analyticsData?.dispatch8760?.al_dyar_representative_24h_days;
+    if (season === 'summer' && days?.summer_peak_july) {
+      return { label: 'Summer Peak (July)', ...mapDayToRows(days.summer_peak_july) };
+    }
+    const winterDay = days?.winter_solstice_dec21 || days?.winter_solstice_dec;
+    if (season === 'winter' && winterDay) {
+      return { label: 'Winter Solstice (Dec 21)', ...mapDayToRows(winterDay) };
+    }
+    return VERIFIED_24H_PROFILES[season];
+  }, [analyticsData, season]);
+
+  // Prefer live thermal telemetry from /api/analytics dispatch8760 scenarios
+  const thermal = useMemo(() => {
+    const sc = analyticsData?.dispatch8760?.scenarios;
+    const liveLiquid = sc?.al_dyar_compound_liquid_cooled;
+    const liveAir = sc?.al_dyar_compound_air_cooled || sc?.al_dyar_compound_air_cooled_counterfactual;
+
+    if (coolingMode === 'liquid' && liveLiquid) {
+      const auxKwh = Number(liveLiquid.aux_cooling_kwh ?? 722.9);
+      const pvKwh = Number(liveLiquid.pv_annual_kwh ?? 925524.8);
+      const auxPct = pvKwh > 0 ? ((auxKwh / pvKwh) * 100).toFixed(2) : '0.08';
+      return {
+        ...THERMAL_COMPARISON.liquid,
+        maxTemp2023: `${Number(liveLiquid.max_cell_temp_c ?? 28.6).toFixed(1)} °C`,
+        maxTempExtreme: `${Number(liveLiquid.extreme_cell_temp_c ?? 29.6).toFixed(1)} °C`,
+        bmsDeratedHours: `${Number(liveLiquid.bms_derated_hours ?? 0)} hrs/yr`,
+        expectedLifeYrs: `${Number(liveLiquid.est_battery_life_yrs ?? 18.0).toFixed(1)} yrs`,
+        chillerAuxLoad: `${auxKwh.toFixed(1)} kWh/yr (${auxPct}% of PV)`,
+      };
+    }
+
+    if (coolingMode === 'air' && liveAir) {
+      return {
+        ...THERMAL_COMPARISON.air,
+        maxTemp2023: `${Number(liveAir.max_cell_temp_c ?? 49.3).toFixed(1)} °C`,
+        maxTempExtreme: `${Number(liveAir.extreme_cell_temp_c ?? 54.0).toFixed(1)} °C`,
+        bmsDeratedHours: `${Number(liveAir.bms_derated_hours ?? 163)} hrs/yr`,
+        expectedLifeYrs: `${Number(liveAir.est_battery_life_yrs ?? 10.1).toFixed(1)} yrs (Yr-7/14 refreshes)`,
+      };
+    }
+
+    return THERMAL_COMPARISON[coolingMode];
+  }, [analyticsData, coolingMode]);
+
+  const cableCapexM = useMemo(() => {
+    const liveCable = analyticsData?.cableAudit?.sites?.al_dyar_compound?.cable_audit?.total_cable_trench_capex_egp;
+    const val = liveCable ?? 1277710;
+    return `${(val / 1e6).toFixed(2)}M EGP`;
+  }, [analyticsData]);
+
+  const criticalLoadKw = analyticsData?.bessSweep?.critical_evening_load_kw ?? 135.4;
+
+  const liquidSummary = analyticsData?.dispatch8760?.scenarios?.al_dyar_compound_liquid_cooled;
+  const efcPerYr = Number(liquidSummary?.efc_per_yr ?? 308.5).toFixed(1);
+  const residualKwh = Number(liquidSummary?.ac_balance_residual_kwh ?? 0).toFixed(1);
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -128,7 +238,7 @@ export const DispatchSizingTab: React.FC = () => {
 
         {/* Conservation Residual Badge */}
         <div className="mt-2 rounded border border-emerald-500/25 bg-emerald-500/8 px-2.5 py-1.5 font-mono text-[10px] text-emerald-300">
-          0.0 kWh AC &amp; DC Conservation Residual | 92% LFP RT Eff. | 308.5 DC EFC/yr
+          {residualKwh} kWh AC &amp; DC Conservation Residual | 92% LFP RT Eff. | {efcPerYr} DC EFC/yr
         </div>
       </section>
 
@@ -154,9 +264,9 @@ export const DispatchSizingTab: React.FC = () => {
           <input
             type="range"
             min={0}
-            max={VERIFIED_BESS_SWEEP.length - 1}
+            max={sweepData.length - 1}
             step={1}
-            value={sweepIdx}
+            value={clampedSweepIdx}
             onChange={(e) => setSweepIdx(Number(e.target.value))}
             aria-label="Select BESS capacity in kWh"
             className="rp-slider rp-slider-amber w-full"
@@ -185,7 +295,7 @@ export const DispatchSizingTab: React.FC = () => {
             </div>
           </div>
           <div className="rounded border border-slate-700/70 bg-slate-900/70 px-2.5 py-1.5">
-            <div className="text-[9px] uppercase tracking-wider text-slate-400">Backup @ 135.4 kW</div>
+            <div className="text-[9px] uppercase tracking-wider text-slate-400">Backup @ {criticalLoadKw} kW</div>
             <div className="font-mono tabular-nums font-semibold text-cyan-300">
               {sweepPoint.backup_autonomy_hrs.toFixed(2)} hrs
             </div>
@@ -198,7 +308,7 @@ export const DispatchSizingTab: React.FC = () => {
           </div>
           <div className="col-span-2 flex items-center justify-between rounded border border-slate-700/70 bg-slate-900/70 px-2.5 py-1.5">
             <span className="text-[9.5px] uppercase tracking-wider text-slate-400">
-              Total CAPEX (incl. 1.30M EGP IEC cables)
+              Total CAPEX (incl. {cableCapexM} IEC cables)
             </span>
             <span className="font-mono tabular-nums font-semibold text-white">
               {sweepPoint.total_capex_egp.toLocaleString()} EGP
@@ -209,7 +319,7 @@ export const DispatchSizingTab: React.FC = () => {
         {/* Mini Pareto Curve showing Peak Shave saturating > 490 kWh */}
         <div className="mt-2.5 h-[110px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={VERIFIED_BESS_SWEEP} margin={{ top: 6, right: 6, left: -22, bottom: 0 }}>
+            <LineChart data={sweepData} margin={{ top: 6, right: 6, left: -22, bottom: 0 }}>
               <CartesianGrid stroke="rgba(148,163,184,0.1)" strokeDasharray="3 3" />
               <XAxis
                 dataKey="bess_kwh"
@@ -296,7 +406,7 @@ export const DispatchSizingTab: React.FC = () => {
                 coolingMode === 'liquid' ? 'text-emerald-300' : 'text-red-400'
               }`}
             >
-              {thermal.maxTemp2023} / {coolingMode === 'liquid' ? '29.6 °C' : '54.0 °C'}
+              {thermal.maxTemp2023} / {thermal.maxTempExtreme}
             </div>
           </div>
           <div className="rounded border border-slate-700/70 bg-slate-900/70 px-2.5 py-1.5">

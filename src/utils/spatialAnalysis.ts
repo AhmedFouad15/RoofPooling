@@ -360,6 +360,8 @@ export function analyzeCustomSelection(
       avgShadingPct: 0,
       recommendedBessKwh: 0,
       bessHub: null,
+      bessHubClearanceM: 0,
+      bessHubOnStreet: false,
       arcs: [],
       totalConductorM: 0,
       sharedTrenchM: 0,
@@ -391,7 +393,11 @@ export function analyzeCustomSelection(
     const p = f.properties;
     if (p.shading_loss_pct > config.maxShadingPct || p.solar_score < 55) {
       shadedExcluded.push(f);
-    } else if (p.solar_score >= config.minSolarScore && p.kwp_potential >= 3) {
+    } else if (
+      p.solar_score >= config.minSolarScore &&
+      p.usable_m2 >= config.minUsableAreaM2 &&
+      p.kwp_potential >= 3
+    ) {
       eligible.push(f);
     } else {
       otherOffTakers.push(f);
@@ -556,6 +562,51 @@ export function analyzeCustomSelection(
     law87Exempt,
     regulatoryLabel,
   };
+}
+
+/**
+ * Auto-selects a spatially compact cluster of top-scoring unshaded roofs summing under 495 kWp
+ * (EgyptERA Law 87/2015 < 500 kW license-exempt limit) for instant Solar EPC site screening.
+ */
+export function autoSelectTopNRoofsUnder500Kw(
+  features: BuildingFeature[],
+  config: AnalysisConfig,
+  maxKwp = 495
+): number[] {
+  const candidates = features.filter(
+    (f) =>
+      f.properties.solar_score >= config.minSolarScore &&
+      f.properties.shading_loss_pct <= config.maxShadingPct &&
+      f.properties.usable_m2 >= config.minUsableAreaM2 &&
+      f.properties.kwp_potential >= 3
+  );
+  if (candidates.length === 0) return [];
+
+  const ranked = [...candidates].sort((a, b) => {
+    const scoreA = a.properties.solar_score * 0.7 + Math.min(30, a.properties.kwp_potential);
+    const scoreB = b.properties.solar_score * 0.7 + Math.min(30, b.properties.kwp_potential);
+    return scoreB - scoreA;
+  });
+
+  const anchor = getFeatureCentroid(ranked[0]);
+  const byProximity = [...candidates].sort((a, b) => {
+    const distA = haversineMeters(getFeatureCentroid(a), anchor);
+    const distB = haversineMeters(getFeatureCentroid(b), anchor);
+    return distA - distB;
+  });
+
+  const selectedIds: number[] = [];
+  let runningKwp = 0;
+
+  for (const f of byProximity) {
+    const kwp = f.properties.kwp_potential;
+    if (runningKwp + kwp > maxKwp) continue;
+    selectedIds.push(f.properties.id);
+    runningKwp += kwp;
+    if (runningKwp >= maxKwp - 8) break;
+  }
+
+  return selectedIds;
 }
 
 export function exportCsv(filename: string, headers: string[], rows: (string | number)[][]) {

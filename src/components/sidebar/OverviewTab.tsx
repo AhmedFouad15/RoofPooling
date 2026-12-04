@@ -1,16 +1,21 @@
 import React from 'react';
-import type { ScenarioData, ScenariosPayload } from '../../types/geospatial';
+import type { Role2AnalyticsPayload, ScenarioData, ScenariosPayload } from '../../types/geospatial';
 import { POLYGON_CLEARANCE_BY_SCENARIO } from '../../data/verifiedRole2Data';
 
 interface OverviewTabProps {
   scenario: ScenarioData;
   metadata: ScenariosPayload['metadata'];
+  analyticsData?: Role2AnalyticsPayload | null;
 }
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({ scenario, metadata }) => {
   const k = scenario.kpis;
   const b = scenario.bess;
-  const clearance = POLYGON_CLEARANCE_BY_SCENARIO[scenario.key];
+
+  const liveClearance =
+    b?.min_building_edge_clearance_m != null
+      ? `${b.min_building_edge_clearance_m.toFixed(2)} m`
+      : POLYGON_CLEARANCE_BY_SCENARIO[scenario.key];
 
   const kpiCards = [
     {
@@ -54,19 +59,26 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ scenario, metadata }) 
         <div>{k.verdict}</div>
       </div>
 
-      {/* Callout Strip 2: Stage 2 Optimal BESS Hub (Amber — when BESS exists) */}
+      {/* Callout Strip 2: Stage 2 Optimal BESS Hub (Amber — live from scenarios.json) */}
       {b && (
         <div className="rounded-lg border border-amber-500/30 border-l-[3px] border-l-amber-500 bg-amber-500/8 px-3 py-2.5 text-[11.5px] leading-relaxed text-slate-100">
-          <div className="mb-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-amber-400">
-            Stage 2 Optimal BESS Hub
+          <div className="mb-0.5 flex items-center justify-between gap-2">
+            <span className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-amber-400">
+              Stage 2 Optimal BESS Hub
+            </span>
+            {b.street_highway_type && (
+              <span className="font-mono text-[9.5px] text-cyan-300">
+                OSM {b.street_highway_type}
+              </span>
+            )}
           </div>
           <div>
             {b.zone_label} · <span className="font-mono tabular-nums">{b.road_dist_m.toFixed(1)} m</span> road
             setback
-            {clearance ? (
+            {liveClearance ? (
               <>
                 {' '}
-                · <span className="font-mono tabular-nums">{clearance}</span> polygon clearance
+                · <span className="font-mono tabular-nums">{liveClearance}</span> roof clearance
               </>
             ) : null}
           </div>
@@ -102,8 +114,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ scenario, metadata }) 
           <span>Shaded / Excluded</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500" />
-          <span>Optimal Shared BESS</span>
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-cyan-500" />
+          <span>Street Centerline BESS</span>
         </div>
       </div>
 

@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Radio } from 'lucide-react';
+import type { Role2AnalyticsPayload } from '../../types/geospatial';
 
 const GRID_TARIFF = 2.79;
 const POOL_TARIFF = 2.232; // -20% discount
 const ANNUAL_ESCALATION = 0.06;
+const EGP_PER_USD = 54;
 
 interface BillEstimateApiResponse {
   results: {
@@ -15,9 +17,28 @@ interface BillEstimateApiResponse {
   };
 }
 
-export const EaasCalculatorTab: React.FC = () => {
+interface EaasCalculatorTabProps {
+  analyticsData?: Role2AnalyticsPayload | null;
+}
+
+export const EaasCalculatorTab: React.FC<EaasCalculatorTabProps> = ({ analyticsData }) => {
   const [monthlyBillEgp, setMonthlyBillEgp] = useState<number>(2500);
   const [apiEstimate, setApiEstimate] = useState<BillEstimateApiResponse['results'] | null>(null);
+
+  const alDyarEconomics = useMemo(() => {
+    const knee = analyticsData?.bessSweep?.sweep?.find((p) => p.bess_kwh === 490);
+    const capexEgp = knee?.total_capex_compact_cable_egp ?? 14554110;
+    const capexUsd = Math.round(capexEgp / EGP_PER_USD);
+    const fullIrr = knee?.compound_full_irr_pct ?? 16.96;
+    const fullPayback = knee?.compound_full_payback_yrs ?? 6.61;
+    const ph1Irr = knee?.phase1_zero_export_irr_pct ?? 9.87;
+    const pvKwh = Number(
+      analyticsData?.dispatch8760?.scenarios?.al_dyar_compound_liquid_cooled?.pv_annual_kwh ??
+        925525
+    );
+    const compoundSavingsEgp = Math.round(pvKwh * GRID_TARIFF * 0.2);
+    return { capexEgp, capexUsd, fullIrr, fullPayback, ph1Irr, compoundSavingsEgp };
+  }, [analyticsData]);
 
   const calc = useMemo(() => {
     const monthlySavings = Math.round(monthlyBillEgp * 0.2);
@@ -172,7 +193,11 @@ export const EaasCalculatorTab: React.FC = () => {
         <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-900">
           <div className="h-full bg-blue-500" style={{ width: '38%' }} title="Residents -20% Savings" />
           <div className="h-full bg-emerald-500" style={{ width: '17%' }} title="26 Roof Hosts +10% Credit" />
-          <div className="h-full bg-amber-500" style={{ width: '45%' }} title="EaaS SPV Investor 16.93% IRR" />
+          <div
+            className="h-full bg-amber-500"
+            style={{ width: '45%' }}
+            title={`EaaS SPV Investor ${alDyarEconomics.fullIrr.toFixed(2)}% IRR`}
+          />
         </div>
 
         <div className="mt-3 space-y-2.5">
@@ -185,8 +210,10 @@ export const EaasCalculatorTab: React.FC = () => {
               <span className="font-mono text-[11px] font-bold text-white">-20% Bill</span>
             </div>
             <div className="mt-1 text-[11px] text-slate-300">
-              <span className="font-mono tabular-nums text-blue-200">516,443 EGP/yr</span> compound savings ·{' '}
-              <span className="font-mono">0 EGP</span> upfront ·{' '}
+              <span className="font-mono tabular-nums text-blue-200">
+                {alDyarEconomics.compoundSavingsEgp.toLocaleString()} EGP/yr
+              </span>{' '}
+              compound savings · <span className="font-mono">0 EGP</span> upfront ·{' '}
               <span className="font-mono">{POOL_TARIFF} EGP/kWh</span> pooled rate
             </div>
           </div>
@@ -210,17 +237,24 @@ export const EaasCalculatorTab: React.FC = () => {
               <span className="text-[10.5px] font-bold text-amber-300">
                 3. EaaS SPV Investor
               </span>
-              <span className="font-mono text-[11px] font-bold text-emerald-300">16.93% IRR</span>
+              <span className="font-mono text-[11px] font-bold text-emerald-300">
+                {alDyarEconomics.fullIrr.toFixed(2)}% IRR
+              </span>
             </div>
             <div className="mt-1 space-y-0.5 text-[11px] text-slate-300">
               <div>
                 CAPEX:{' '}
-                <span className="font-mono tabular-nums text-white">14,575,195 EGP ($269,911)</span> · Payback:{' '}
-                <span className="font-mono tabular-nums text-emerald-300">6.62 yrs</span>
+                <span className="font-mono tabular-nums text-white">
+                  {alDyarEconomics.capexEgp.toLocaleString()} EGP (${alDyarEconomics.capexUsd.toLocaleString()})
+                </span>{' '}
+                · Payback:{' '}
+                <span className="font-mono tabular-nums text-emerald-300">
+                  {alDyarEconomics.fullPayback.toFixed(2)} yrs
+                </span>
               </div>
               <div className="text-[10.5px] text-slate-400">
                 Conservative Phase-1 zero-export IRR:{' '}
-                <span className="font-mono text-amber-300">9.86%</span> ·{' '}
+                <span className="font-mono text-amber-300">{alDyarEconomics.ph1Irr.toFixed(2)}%</span> ·{' '}
                 <span className="font-mono text-slate-200">&lt; 500 kW</span> EgyptERA Circular 3/2023 exempt
               </div>
             </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { CircleDot, Download, MousePointerClick, Pentagon, Trash2, X } from 'lucide-react';
+import { CircleDot, Download, MousePointerClick, Pentagon, Trash2, X, Zap } from 'lucide-react';
 import type { AnalysisConfig, CustomSiteAnalysis, SelectionToolMode } from '../types/geospatial';
 import { exportCsv, exportJson } from '../utils/spatialAnalysis';
 
@@ -14,9 +14,15 @@ interface CustomAreaAnalyzerDrawerProps {
   polygonClosed: boolean;
   onClosePolygon: () => void;
   onClearSelection: () => void;
+  onAutoSelectTop500Kw: () => void;
   config: AnalysisConfig;
   onChangeConfig: (next: AnalysisConfig) => void;
   analysis: CustomSiteAnalysis;
+  onboardingSummary?: {
+    numProperties: number;
+    annualDemandKwh: number;
+    estimatedCoveragePct: number;
+  };
 }
 
 export const CustomAreaAnalyzerDrawer: React.FC<CustomAreaAnalyzerDrawerProps> = ({
@@ -30,9 +36,11 @@ export const CustomAreaAnalyzerDrawer: React.FC<CustomAreaAnalyzerDrawerProps> =
   polygonClosed,
   onClosePolygon,
   onClearSelection,
+  onAutoSelectTop500Kw,
   config,
   onChangeConfig,
   analysis,
+  onboardingSummary,
 }) => {
   if (!open) return null;
 
@@ -56,15 +64,18 @@ export const CustomAreaAnalyzerDrawer: React.FC<CustomAreaAnalyzerDrawerProps> =
   };
 
   const handleExportJson = () => {
-    exportJson('roof_pooling_custom_site_analysis.json', {
+    exportJson('roof_pooling_site_audit.json', {
       summary: {
         total_buildings: analysis.totalBuildings,
         selected_hosts: analysis.selectedHosts.length,
         off_takers: analysis.offTakers.length,
         shaded_excluded: analysis.shadedExcluded.length,
         total_solar_kwp: Number(analysis.totalSolarKwp.toFixed(1)),
+        annual_yield_kwh: Math.round(analysis.annualYieldKwh),
         recommended_bess_kwh: analysis.recommendedBessKwh,
         bess_hub_lon_lat: analysis.bessHub,
+        bess_hub_on_street: Boolean(analysis.bessHubOnStreet),
+        bess_hub_clearance_m: Number((analysis.bessHubClearanceM ?? 0).toFixed(2)),
         total_conductor_m: Number(analysis.totalConductorM.toFixed(1)),
         shared_trench_m: Number(analysis.sharedTrenchM.toFixed(1)),
         estimated_max_vdrop_pct: Number(analysis.estimatedMaxVdropPct.toFixed(2)),
@@ -76,6 +87,8 @@ export const CustomAreaAnalyzerDrawer: React.FC<CustomAreaAnalyzerDrawerProps> =
         co2_tons_yr: Number(analysis.co2TonsYr.toFixed(1)),
         law87_exempt: analysis.law87Exempt,
       },
+      filter_config: config,
+      onboarding_summary: onboardingSummary ?? null,
       host_ids: analysis.selectedHosts.map((f) => f.properties.id),
     });
   };
@@ -127,6 +140,16 @@ export const CustomAreaAnalyzerDrawer: React.FC<CustomAreaAnalyzerDrawerProps> =
           })}
         </div>
 
+        {/* One-Click Top-N < 500 kW Law 87/2015 Exempt Auto-Select */}
+        <button
+          type="button"
+          onClick={onAutoSelectTop500Kw}
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/14 py-1.5 text-[11px] font-semibold text-emerald-200 transition-colors hover:border-emerald-400 hover:bg-emerald-500/22 hover:text-white cursor-pointer"
+        >
+          <Zap className="h-3.5 w-3.5 text-emerald-400" />
+          <span>Auto-Select Top-N Compact Pool (&lt; 500 kW)</span>
+        </button>
+
         {/* Mode Instructions & Controls */}
         {selectionMode === 'radius' && (
           <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5">
@@ -173,11 +196,11 @@ export const CustomAreaAnalyzerDrawer: React.FC<CustomAreaAnalyzerDrawerProps> =
 
         {selectionMode === 'multipick' && (
           <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5 text-[11px] text-slate-300">
-            Click individual 3D rooftops directly on the map to build a custom solar pool.
+            Click individual 3D rooftops on the map (or run Top-N Auto-Select above) to tune your custom solar pool.
           </div>
         )}
 
-        {/* Engineering Tuning Sliders */}
+        {/* Engineering Quick-Filter Sliders */}
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5 space-y-2">
           <div className="flex items-center justify-between text-[10.5px]">
             <span className="text-slate-400">Min Solar Score Filter</span>
@@ -190,6 +213,34 @@ export const CustomAreaAnalyzerDrawer: React.FC<CustomAreaAnalyzerDrawerProps> =
             step={1}
             value={config.minSolarScore}
             onChange={(e) => onChangeConfig({ ...config, minSolarScore: Number(e.target.value) })}
+            className="rp-slider w-full"
+          />
+
+          <div className="flex items-center justify-between text-[10.5px] pt-1">
+            <span className="text-slate-400">Max Shading Loss</span>
+            <span className="font-mono text-emerald-300">&lt;= {config.maxShadingPct}%</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={30}
+            step={1}
+            value={config.maxShadingPct}
+            onChange={(e) => onChangeConfig({ ...config, maxShadingPct: Number(e.target.value) })}
+            className="rp-slider w-full"
+          />
+
+          <div className="flex items-center justify-between text-[10.5px] pt-1">
+            <span className="text-slate-400">Min Usable Roof Area</span>
+            <span className="font-mono text-emerald-300">&gt;= {config.minUsableAreaM2} m²</span>
+          </div>
+          <input
+            type="range"
+            min={20}
+            max={250}
+            step={10}
+            value={config.minUsableAreaM2}
+            onChange={(e) => onChangeConfig({ ...config, minUsableAreaM2: Number(e.target.value) })}
             className="rp-slider w-full"
           />
 
@@ -265,6 +316,21 @@ export const CustomAreaAnalyzerDrawer: React.FC<CustomAreaAnalyzerDrawerProps> =
                 </div>
               </div>
             </div>
+
+            {/* Live Street-Centerline BESS Hub Siting Verification Badge */}
+            {analysis.bessHub && (
+              <div
+                className={`rounded border px-2.5 py-1.5 font-mono text-[10px] ${
+                  analysis.bessHubOnStreet
+                    ? 'border-cyan-500/40 bg-cyan-500/12 text-cyan-200'
+                    : 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                }`}
+              >
+                {analysis.bessHubOnStreet
+                  ? `Street Centerline Verified · ${(analysis.bessHubClearanceM ?? 0).toFixed(1)} m clear of roofs`
+                  : `Centroid Fallback · ${(analysis.bessHubClearanceM ?? 0).toFixed(1)} m clear of roofs`}
+              </div>
+            )}
 
             <div
               className={`rounded border px-2.5 py-1.5 text-[10.5px] ${

@@ -4,7 +4,12 @@ import { useGeospatialData } from './hooks/useGeospatialData';
 import { SpatialMap3D } from './components/SpatialMap3D';
 import { FloatingControlBar, type ScaleTabItem } from './components/FloatingControlBar';
 import { ExecutiveSidebar, type SidebarTabKey } from './components/sidebar/ExecutiveSidebar';
+import {
+  computeAnnualDemandPerHome,
+  type OnboardingState,
+} from './components/sidebar/OnboardingCoverageTab';
 import { HowItWorksModal } from './components/HowItWorksModal';
+import { RoleSelectionModal } from './components/RoleSelectionModal';
 import { CustomAreaAnalyzerDrawer } from './components/CustomAreaAnalyzerDrawer';
 import type {
   AnalysisConfig,
@@ -15,7 +20,7 @@ import type {
 } from './types/geospatial';
 import {
   analyzeCustomSelection,
-  buildFifthSettlementParcelScenario,
+  autoSelectTopNRoofsUnder500Kw,
   getFeatureCentroid,
   haversineMeters,
   pointInPolygon,
@@ -27,7 +32,6 @@ const SCALE_LABELS: Record<string, string> = {
   '10_cluster': '3. 10 Buildings',
   al_dyar_compound: '4. Al Dyar (493 kWp)',
   district_heatmap: '5. District Heatmap',
-  fifth_settlement_parcel: '5th Sett. Parcel (597)',
 };
 
 const AL_DYAR_BOUNDS: [[number, number], [number, number]] = [
@@ -35,18 +39,33 @@ const AL_DYAR_BOUNDS: [[number, number], [number, number]] = [
   [31.486, 30.028],
 ];
 
-const FIFTH_SETTLEMENT_BOUNDS: [[number, number], [number, number]] = [
-  [31.422, 29.998],
-  [31.456, 30.024],
+const DEVELOPER_OWNED_BOUNDS: [[number, number], [number, number]] = [
+  [31.420, 29.996],
+  [31.488, 30.030],
 ];
 
+const DEVELOPER_ALLOWED_SCALES = new Set([
+  '1_house',
+  '3_houses',
+  '10_cluster',
+  'al_dyar_compound',
+]);
+
 export function App() {
-  const { scenariosData, role2Summary, role2Hardware, loading, error, uploadScenariosFile } =
-    useGeospatialData();
+  const {
+    scenariosData,
+    analyticsData,
+    role2Summary,
+    role2Hardware,
+    loading,
+    error,
+    uploadScenariosFile,
+  } = useGeospatialData();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Role & Navigation State (Default: Solar EPC full access, Al Dyar Compound active)
   const [activeRole, setActiveRole] = useState<UserRole>('solar_company');
+  const [roleModalOpen, setRoleModalOpen] = useState<boolean>(false);
   const [activeScaleKey, setActiveScaleKey] = useState<string>('al_dyar_compound');
   const [activeTab, setActiveTab] = useState<SidebarTabKey>('overview');
   const [cameraCounter, setCameraCounter] = useState<number>(0);
@@ -57,6 +76,16 @@ export function App() {
   const [howItWorksOpen, setHowItWorksOpen] = useState<boolean>(false);
   const [pinnedBuilding, setPinnedBuilding] = useState<BuildingFeature | null>(null);
   const [compoundRoleFilter, setCompoundRoleFilter] = useState<string>('all');
+
+  // EEHC / CAPMAS Resident Onboarding State
+  const [onboardingState, setOnboardingState] = useState<OnboardingState>({
+    numProperties: 90,
+    residentsPerProperty: 4,
+    tierId: 'new_cairo_compound',
+    useBillOverride: false,
+    monthlyBillEgp: 2500,
+    overrideTariff: 2.79,
+  });
 
   // Solar EPC Custom Area Selection & Analysis State
   const [analyzerOpen, setAnalyzerOpen] = useState<boolean>(false);
@@ -69,25 +98,22 @@ export function App() {
   const [analysisConfig, setAnalysisConfig] = useState<AnalysisConfig>({
     minSolarScore: 70,
     maxShadingPct: 10,
+    minUsableAreaM2: 40,
     bessRatioKwhPerKwp: 1.0,
     capAt500Kw: false,
   });
 
-  // Build scenarios map including derived 5th Settlement Developer Parcel
+  // Build scenarios map from live /data/scenarios.json
   const scenarioMap = useMemo(() => {
     const map = new Map<string, ScenarioData>();
     if (!scenariosData) return map;
     for (const s of scenariosData.scenarios) {
       map.set(s.key, s);
     }
-    const district = map.get('district_heatmap');
-    if (district) {
-      map.set('fifth_settlement_parcel', buildFifthSettlementParcelScenario(district));
-    }
     return map;
   }, [scenariosData]);
 
-  // Determine available & locked scale tabs per Role
+  // Determine available & locked scale tabs per Role (aligned with RoleSelectionModal)
   const scaleTabs = useMemo<ScaleTabItem[]>(() => {
     if (!scenariosData) return [];
     const baseKeys = scenariosData.scenarios.map((s) => s.key);
@@ -101,19 +127,11 @@ export function App() {
     }
 
     if (activeRole === 'developer') {
-      const devAllowed = new Set(['1_house', '3_houses', '10_cluster', 'fifth_settlement_parcel']);
-      return [
-        ...baseKeys.map((key) => ({
-          key,
-          label: SCALE_LABELS[key] || key,
-          locked: !devAllowed.has(key),
-        })),
-        {
-          key: 'fifth_settlement_parcel',
-          label: SCALE_LABELS.fifth_settlement_parcel,
-          locked: false,
-        },
-      ];
+      return baseKeys.map((key) => ({
+        key,
+        label: SCALE_LABELS[key] || key,
+        locked: !DEVELOPER_ALLOWED_SCALES.has(key),
+      }));
     }
 
     // Solar Company: Full unrestricted access to all 5 scales
@@ -134,6 +152,11 @@ export function App() {
     );
   }, [scenariosData, scenarioMap, activeScaleKey]);
 
+  const maxProperties = useMemo(() => {
+    const total = activeScenario?.kpis.buildings_total ?? 894;
+    return Math.max(1, total);
+  }, [activeScenario]);
+
   const clearCustomSelection = useCallback(() => {
     setRadiusCenter(null);
     setPolygonVertices([]);
@@ -147,8 +170,16 @@ export function App() {
       setPinnedBuilding(null);
       clearCustomSelection();
       setCameraCounter((c) => c + 1);
+      const nextScenario = scenarioMap.get(key);
+      if (nextScenario) {
+        const cap = Math.max(1, nextScenario.kpis.buildings_total || 894);
+        setOnboardingState((prev) => ({
+          ...prev,
+          numProperties: Math.min(prev.numProperties, cap),
+        }));
+      }
     },
-    [clearCustomSelection]
+    [clearCustomSelection, scenarioMap]
   );
 
   const handleChangeRole = useCallback(
@@ -167,14 +198,8 @@ export function App() {
         setActiveScaleKey('al_dyar_compound');
         setCameraCounter((c) => c + 1);
       } else if (nextRole === 'developer') {
-        const devAllowed = new Set(['1_house', '3_houses', '10_cluster', 'fifth_settlement_parcel']);
-        if (!devAllowed.has(activeScaleKey)) {
-          setActiveScaleKey('10_cluster');
-          setCameraCounter((c) => c + 1);
-        }
-      } else {
-        if (activeScaleKey === 'fifth_settlement_parcel') {
-          setActiveScaleKey('district_heatmap');
+        if (!DEVELOPER_ALLOWED_SCALES.has(activeScaleKey)) {
+          setActiveScaleKey('al_dyar_compound');
           setCameraCounter((c) => c + 1);
         }
       }
@@ -186,7 +211,6 @@ export function App() {
     setAnalyzerOpen((prev) => {
       const next = !prev;
       if (next) {
-        // Switch automatically to District Heatmap if currently on 1-house so full New Cairo is selectable
         if (activeScaleKey === '1_house' || activeScaleKey === '3_houses') {
           setActiveScaleKey('district_heatmap');
           setCameraCounter((c) => c + 1);
@@ -199,6 +223,16 @@ export function App() {
       return next;
     });
   }, [activeScaleKey, clearCustomSelection]);
+
+  const handleAutoSelectTop500Kw = useCallback(() => {
+    if (!activeScenario) return;
+    const ids = autoSelectTopNRoofsUnder500Kw(activeScenario.geojson.features, analysisConfig, 495);
+    setRadiusCenter(null);
+    setPolygonVertices([]);
+    setPolygonClosed(false);
+    setSelectionMode('multipick');
+    setPickedIds(new Set(ids));
+  }, [activeScenario, analysisConfig]);
 
   const handleMapClick = useCallback(
     (lngLat: [number, number]) => {
@@ -277,6 +311,58 @@ export function App() {
 
   const hasActiveCustomSelection = analyzerOpen && capturedFeatures.length > 0;
 
+  // Dynamic live solar supply powering OnboardingCoverageTab across all 3 roles & custom EPC selections
+  const { availableSolarKwh, availableSolarSourceLabel } = useMemo(() => {
+    if (hasActiveCustomSelection && customAnalysis.annualYieldKwh > 0) {
+      return {
+        availableSolarKwh: customAnalysis.annualYieldKwh,
+        availableSolarSourceLabel: `Custom EPC Pool (${customAnalysis.selectedHosts.length} hosts · ${customAnalysis.totalSolarKwp.toFixed(1)} kWp)`,
+      };
+    }
+    if (!activeScenario) {
+      return {
+        availableSolarKwh: 925525,
+        availableSolarSourceLabel: 'Al Dyar Compact Pool (26 hosts · 493.2 kWp)',
+      };
+    }
+    if (activeScenario.key === 'al_dyar_compound') {
+      const livePv = Number(
+        analyticsData?.dispatch8760?.scenarios?.al_dyar_compound_liquid_cooled?.pv_annual_kwh ??
+          role2Summary?.al_dyar_recommended_design?.dispatch?.annual_pv_kwh ??
+          925525
+      );
+      return {
+        availableSolarKwh: livePv,
+        availableSolarSourceLabel: `Al Dyar Compact Pool (${activeScenario.kpis.pooled_hosts} hosts · ${activeScenario.kpis.solar_kwp})`,
+      };
+    }
+    const pooled = activeScenario.geojson.features.filter(
+      (f) => f.properties.role === 'pooled_host' || f.properties.role === 'high_roi'
+    );
+    const poolFeatures = pooled.length > 0 ? pooled : activeScenario.geojson.features;
+    const sumKwh = poolFeatures.reduce((s, f) => s + (f.properties.annual_kwh_potential || 0), 0);
+    return {
+      availableSolarKwh: Math.max(1, sumKwh),
+      availableSolarSourceLabel: `${activeScenario.title} (${activeScenario.kpis.solar_kwp})`,
+    };
+  }, [hasActiveCustomSelection, customAnalysis, activeScenario, analyticsData, role2Summary]);
+
+  // Summary for Solar EPC Site Audit JSON export
+  const onboardingSummary = useMemo(() => {
+    const demandPerHome = computeAnnualDemandPerHome(onboardingState);
+    const annualDemandKwh = Math.max(1, onboardingState.numProperties * demandPerHome);
+    const rawRatio = availableSolarKwh / annualDemandKwh;
+    const estimatedCoveragePct =
+      onboardingState.numProperties === 1
+        ? Math.min(51.3, Math.round(rawRatio * 65.1 * 10) / 10)
+        : Math.min(85, Math.round(rawRatio * 65.1 * 10) / 10);
+    return {
+      numProperties: onboardingState.numProperties,
+      annualDemandKwh,
+      estimatedCoveragePct,
+    };
+  }, [onboardingState, availableSolarKwh]);
+
   const customHostIds = useMemo(
     () => new Set(customAnalysis.selectedHosts.map((f) => f.properties.id)),
     [customAnalysis.selectedHosts]
@@ -292,7 +378,7 @@ export function App() {
 
   const roleMaxBounds = useMemo(() => {
     if (activeRole === 'compound_rep') return AL_DYAR_BOUNDS;
-    if (activeRole === 'developer') return FIFTH_SETTLEMENT_BOUNDS;
+    if (activeRole === 'developer') return DEVELOPER_OWNED_BOUNDS;
     return null;
   }, [activeRole]);
 
@@ -395,7 +481,7 @@ export function App() {
       {/* Top Floating Executive Control Bar (Left of Right Sidebar) */}
       <FloatingControlBar
         activeRole={activeRole}
-        onChangeRole={handleChangeRole}
+        onOpenRoleModal={() => setRoleModalOpen(true)}
         scales={scaleTabs}
         activeScaleKey={activeScenario.key}
         onSelectScale={handleSelectScale}
@@ -429,20 +515,36 @@ export function App() {
         polygonClosed={polygonClosed}
         onClosePolygon={() => setPolygonClosed(true)}
         onClearSelection={clearCustomSelection}
+        onAutoSelectTop500Kw={handleAutoSelectTop500Kw}
         config={analysisConfig}
         onChangeConfig={setAnalysisConfig}
         analysis={customAnalysis}
+        onboardingSummary={onboardingSummary}
       />
 
-      {/* Executive 400px Right Sidebar with 5 Tabs */}
+      {/* Executive 400px Right Sidebar with 6 Tabs (incl. Onboarding & Hardware BOM) */}
       <ExecutiveSidebar
         scenario={activeScenario}
         metadata={scenariosData.metadata}
+        analyticsData={analyticsData}
         activeTab={activeTab}
         onChangeTab={setActiveTab}
         activeRole={activeRole}
         role2Summary={role2Summary}
         role2Hardware={role2Hardware}
+        onboardingState={onboardingState}
+        onChangeOnboardingState={setOnboardingState}
+        availableSolarKwh={availableSolarKwh}
+        availableSolarSourceLabel={availableSolarSourceLabel}
+        maxProperties={maxProperties}
+      />
+
+      {/* 3-Role Workspace Access Portal Modal */}
+      <RoleSelectionModal
+        open={roleModalOpen}
+        activeRole={activeRole}
+        onSelectRole={handleChangeRole}
+        onClose={() => setRoleModalOpen(false)}
       />
 
       {/* Animated SVG "How It Works" Modal */}

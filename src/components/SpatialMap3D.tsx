@@ -527,8 +527,8 @@ export const SpatialMap3D: React.FC<SpatialMap3DProps> = ({
           data: [{ pos: activeBessPos }],
           getPosition: (d: { pos: [number, number] }) => [d.pos[0], d.pos[1], 0],
           getRadius: isCompoundScale ? 13 : 8.5,
-          getFillColor: [245, 158, 11, 55],
-          getLineColor: [245, 158, 11, 240],
+          getFillColor: [6, 182, 212, 55],
+          getLineColor: [34, 211, 238, 240],
           stroked: true,
           lineWidthMinPixels: 2,
         }),
@@ -540,7 +540,7 @@ export const SpatialMap3D: React.FC<SpatialMap3DProps> = ({
           extruded: true,
           getPosition: (d: { pos: [number, number] }) => [d.pos[0], d.pos[1], 0],
           getElevation: markerHeightM,
-          getFillColor: [245, 158, 11, 255],
+          getFillColor: [6, 182, 212, 255],
         })
       );
     }

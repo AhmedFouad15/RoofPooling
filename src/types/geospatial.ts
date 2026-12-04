@@ -149,10 +149,18 @@ export interface CableFeeder {
 
 export interface CableSiteAudit {
   scenario: string;
+  unconstrained_centroid?: {
+    lat: number;
+    lon: number;
+    dist_to_road_m: number;
+    violates_building_exclusion: boolean;
+  };
   constrained_optimal_hub: {
     lat: number;
     lon: number;
     zone_label: string;
+    placement_mode?: string;
+    street_highway_type?: string;
     road_dist_m: number;
     min_building_edge_clearance_m: number;
     dem_elev_m_asl: number;
@@ -202,11 +210,17 @@ export interface Role2AnalyticsPayload {
     dispatch_strategy: string;
     al_dyar_representative_24h_days: {
       summer_peak_july: RepresentativeDay24h;
-      winter_solstice_dec: RepresentativeDay24h;
+      winter_solstice_dec?: RepresentativeDay24h;
+      winter_solstice_dec21?: RepresentativeDay24h;
     };
     scenarios: Record<string, Record<string, number | boolean>>;
   } | null;
   solarAudit?: Record<string, unknown> | null;
+  eehcBenchmarks?: {
+    capmas_avg_household_size: number;
+    national_residential_sales_gwh_yr: number;
+    tiers: { id: string; kwhPerPersonYr: number }[];
+  } | null;
 }
 
 export interface Role2SummaryPayload {
@@ -337,6 +351,7 @@ export type SelectionToolMode = 'inspect' | 'radius' | 'polygon' | 'multipick';
 export interface AnalysisConfig {
   minSolarScore: number;
   maxShadingPct: number;
+  minUsableAreaM2: number;
   bessRatioKwhPerKwp: number;
   capAt500Kw: boolean;
 }

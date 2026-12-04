@@ -5,6 +5,42 @@ import type { Role2HardwarePayload } from '../types/geospatial';
 // /api/role2/hardware, so the UI never loses the procurement package if the API stalls.
 export const VERIFIED_HARDWARE_PAYLOAD = rawHardwareRecommendations as unknown as Role2HardwarePayload;
 
+export interface ConsumptionTierOption {
+  id: 'national_avg' | 'urban_apt' | 'new_cairo_compound' | 'high_ac_villa';
+  label: string;
+  subtitle: string;
+  kwhPerPersonYr: number;
+  recommended?: boolean;
+}
+
+export const EEHC_CAPMAS_TIERS: ConsumptionTierOption[] = [
+  {
+    id: 'national_avg',
+    label: 'National Residential Avg (EEHC 22/23)',
+    subtitle: 'EEHC national residential sales (63,415 GWh/yr across Egypt)',
+    kwhPerPersonYr: 604,
+  },
+  {
+    id: 'urban_apt',
+    label: 'Greater Cairo Urban Apartment',
+    subtitle: 'Standard multi-family Cairo apartment with split AC (Tier 5–6)',
+    kwhPerPersonYr: 1250,
+  },
+  {
+    id: 'new_cairo_compound',
+    label: 'New Cairo Compound / Villa',
+    subtitle: 'New Cairo housing studies (113–114 kWh/m²/yr, Tier 6–7)',
+    kwhPerPersonYr: 2000,
+    recommended: true,
+  },
+  {
+    id: 'high_ac_villa',
+    label: 'High-AC Luxury Villa (Central HVAC)',
+    subtitle: 'Large standalone villa with heavy summer HVAC load (Tier 7)',
+    kwhPerPersonYr: 3000,
+  },
+];
+
 export interface VerifiedSweepPoint {
   bess_kwh: number;
   scr_pct: number;
@@ -22,15 +58,15 @@ export interface VerifiedSweepPoint {
 }
 
 export const VERIFIED_BESS_SWEEP: VerifiedSweepPoint[] = [
-  { bess_kwh: 0, scr_pct: 48.05, ssr_pct: 38.67, peak_kw_shaved: 0.0, peak_kw_shave_pct: 0.0, evening_kwh_shave_pct: 0.0, backup_autonomy_hrs: 0.0, efc_per_yr: 0.0, total_capex_egp: 8450195, ph1_pb: 8.43, ph1_irr: 13.71, full_pb: 4.34, full_irr: 26.33 },
-  { bess_kwh: 100, scr_pct: 51.56, ssr_pct: 41.27, peak_kw_shaved: 33.5, peak_kw_shave_pct: 7.5, evening_kwh_shave_pct: 5.9, backup_autonomy_hrs: 0.6, efc_per_yr: 312.0, total_capex_egp: 9700195, ph1_pb: 8.96, ph1_irr: 12.6, full_pb: 4.81, full_irr: 23.75 },
-  { bess_kwh: 200, scr_pct: 55.07, ssr_pct: 43.86, peak_kw_shaved: 56.4, peak_kw_shave_pct: 12.7, evening_kwh_shave_pct: 11.9, backup_autonomy_hrs: 1.2, efc_per_yr: 311.4, total_capex_egp: 10950195, ph1_pb: 10.23, ph1_irr: 11.7, full_pb: 5.29, full_irr: 21.55 },
-  { bess_kwh: 300, scr_pct: 58.56, ssr_pct: 46.44, peak_kw_shaved: 77.4, peak_kw_shave_pct: 17.4, evening_kwh_shave_pct: 17.8, backup_autonomy_hrs: 1.81, efc_per_yr: 310.7, total_capex_egp: 12200195, ph1_pb: 10.94, ph1_irr: 10.96, full_pb: 5.76, full_irr: 19.72 },
-  { bess_kwh: 400, scr_pct: 62.02, ssr_pct: 49.0, peak_kw_shaved: 97.3, peak_kw_shave_pct: 21.9, evening_kwh_shave_pct: 23.7, backup_autonomy_hrs: 2.41, efc_per_yr: 309.7, total_capex_egp: 13450195, ph1_pb: 11.55, ph1_irr: 10.34, full_pb: 6.21, full_irr: 18.17 },
-  { bess_kwh: 490, scr_pct: 65.1, ssr_pct: 51.27, peak_kw_shaved: 111.6, peak_kw_shave_pct: 25.1, evening_kwh_shave_pct: 28.9, backup_autonomy_hrs: 2.95, efc_per_yr: 308.5, total_capex_egp: 14575195, ph1_pb: 12.05, ph1_irr: 9.86, full_pb: 6.62, full_irr: 16.93 },
-  { bess_kwh: 600, scr_pct: 68.83, ssr_pct: 54.03, peak_kw_shaved: 116.6, peak_kw_shave_pct: 26.2, evening_kwh_shave_pct: 35.2, backup_autonomy_hrs: 3.61, efc_per_yr: 307.1, total_capex_egp: 15950195, ph1_pb: 12.58, ph1_irr: 9.34, full_pb: 7.16, full_irr: 15.49 },
-  { bess_kwh: 750, scr_pct: 73.82, ssr_pct: 57.71, peak_kw_shaved: 116.0, peak_kw_shave_pct: 26.1, evening_kwh_shave_pct: 43.5, backup_autonomy_hrs: 4.52, efc_per_yr: 304.6, total_capex_egp: 17825195, ph1_pb: 13.23, ph1_irr: 8.73, full_pb: 7.93, full_irr: 13.73 },
-  { bess_kwh: 1000, scr_pct: 81.92, ssr_pct: 63.69, peak_kw_shaved: 115.1, peak_kw_shave_pct: 25.9, evening_kwh_shave_pct: 56.8, backup_autonomy_hrs: 6.02, efc_per_yr: 300.2, total_capex_egp: 20950195, ph1_pb: 14.14, ph1_irr: 7.91, full_pb: 11.19, full_irr: 11.37 },
+  { bess_kwh: 0, scr_pct: 48.05, ssr_pct: 38.67, peak_kw_shaved: 0.0, peak_kw_shave_pct: 0.0, evening_kwh_shave_pct: 0.0, backup_autonomy_hrs: 0.0, efc_per_yr: 0.0, total_capex_egp: 8429110, ph1_pb: 8.42, ph1_irr: 13.75, full_pb: 4.33, full_irr: 26.40 },
+  { bess_kwh: 100, scr_pct: 51.56, ssr_pct: 41.27, peak_kw_shaved: 33.5, peak_kw_shave_pct: 7.5, evening_kwh_shave_pct: 5.9, backup_autonomy_hrs: 0.6, efc_per_yr: 312.0, total_capex_egp: 9679110, ph1_pb: 8.95, ph1_irr: 12.63, full_pb: 4.80, full_irr: 23.81 },
+  { bess_kwh: 200, scr_pct: 55.07, ssr_pct: 43.86, peak_kw_shaved: 56.4, peak_kw_shave_pct: 12.7, evening_kwh_shave_pct: 11.9, backup_autonomy_hrs: 1.2, efc_per_yr: 311.4, total_capex_egp: 10929110, ph1_pb: 10.21, ph1_irr: 11.72, full_pb: 5.28, full_irr: 21.60 },
+  { bess_kwh: 300, scr_pct: 58.56, ssr_pct: 46.44, peak_kw_shaved: 77.4, peak_kw_shave_pct: 17.4, evening_kwh_shave_pct: 17.8, backup_autonomy_hrs: 1.81, efc_per_yr: 310.7, total_capex_egp: 12179110, ph1_pb: 10.93, ph1_irr: 10.98, full_pb: 5.75, full_irr: 19.76 },
+  { bess_kwh: 400, scr_pct: 62.02, ssr_pct: 49.0, peak_kw_shaved: 97.3, peak_kw_shave_pct: 21.9, evening_kwh_shave_pct: 23.7, backup_autonomy_hrs: 2.41, efc_per_yr: 309.7, total_capex_egp: 13429110, ph1_pb: 11.54, ph1_irr: 10.36, full_pb: 6.20, full_irr: 18.21 },
+  { bess_kwh: 490, scr_pct: 65.1, ssr_pct: 51.27, peak_kw_shaved: 111.6, peak_kw_shave_pct: 25.1, evening_kwh_shave_pct: 28.9, backup_autonomy_hrs: 2.95, efc_per_yr: 308.5, total_capex_egp: 14554110, ph1_pb: 12.04, ph1_irr: 9.87, full_pb: 6.61, full_irr: 16.96 },
+  { bess_kwh: 600, scr_pct: 68.83, ssr_pct: 54.03, peak_kw_shaved: 116.6, peak_kw_shave_pct: 26.2, evening_kwh_shave_pct: 35.2, backup_autonomy_hrs: 3.61, efc_per_yr: 307.1, total_capex_egp: 15929110, ph1_pb: 12.57, ph1_irr: 9.35, full_pb: 7.15, full_irr: 15.52 },
+  { bess_kwh: 750, scr_pct: 73.82, ssr_pct: 57.71, peak_kw_shaved: 116.0, peak_kw_shave_pct: 26.1, evening_kwh_shave_pct: 43.5, backup_autonomy_hrs: 4.52, efc_per_yr: 304.6, total_capex_egp: 17804110, ph1_pb: 13.22, ph1_irr: 8.75, full_pb: 7.92, full_irr: 13.75 },
+  { bess_kwh: 1000, scr_pct: 81.92, ssr_pct: 63.69, peak_kw_shaved: 115.1, peak_kw_shave_pct: 25.9, evening_kwh_shave_pct: 56.8, backup_autonomy_hrs: 6.02, efc_per_yr: 300.2, total_capex_egp: 20929110, ph1_pb: 14.13, ph1_irr: 7.92, full_pb: 11.18, full_irr: 11.39 },
 ];
 
 export interface HourlyDispatchRow {
@@ -118,18 +154,23 @@ export const COMPACT_CLUSTERING_AUDIT = {
     cableSpec: 'Up to XLPE Al 4x240 mm²',
     maxVdrop: '4.13% ΔV (IEC FAIL > 3%)',
     i2rLoss: '1.75%',
+    totalCostEgpNum: 12487973,
     totalCostEgp: '12,487,973 EGP',
     pass: false,
   },
   compact: {
     label: 'Compact Optimum (140.1 m Radius)',
     hosts: '26 roofs within 140.1 m',
-    conductorM: '2,808.2 m (-72.0%)',
-    trenchM: '1,263.7 m shared street trench',
+    conductorM: '2,762.6 m',
+    conductorDeltaPct: '-72.4%',
+    trenchM: '1,243.2 m shared street trench',
     cableSpec: 'Standardized XLPE Al 4x35 mm²',
-    maxVdrop: '2.21% max ΔV (ALL 26 IEC PASS)',
-    i2rLoss: '0.82%',
-    totalCostEgp: '1,298,795 EGP (-89.6%, saves 11.19M EGP)',
+    maxVdrop: '2.46% max ΔV (ALL 26 IEC PASS)',
+    i2rLoss: '0.81%',
+    totalCostEgpNum: 1277710,
+    totalCostEgp: '1,277,710 EGP',
+    savingsPct: '-89.8%',
+    savingsM: '11.21M EGP',
     pass: true,
   },
 };
@@ -143,6 +184,7 @@ export interface WeberHubAuditRow {
   polygonClearance: string;
   demElevM: string;
   demSlopeDeg: string;
+  zoneLabel: string;
   status: string;
 }
 
@@ -156,6 +198,7 @@ export const WEBER_HUB_TELEMETRY: WeberHubAuditRow[] = [
     polygonClearance: '12.44 m',
     demElevM: '281.0 m ASL',
     demSlopeDeg: '1.17° (<=5°)',
+    zoneLabel: 'Street Centerline Hub (residential)',
     status: 'PASS',
   },
   {
@@ -167,6 +210,7 @@ export const WEBER_HUB_TELEMETRY: WeberHubAuditRow[] = [
     polygonClearance: '9.90 m',
     demElevM: '281.0 m ASL',
     demSlopeDeg: '0.84° (<=5°)',
+    zoneLabel: 'Street Centerline Hub (residential)',
     status: 'PASS',
   },
   {
@@ -175,9 +219,10 @@ export const WEBER_HUB_TELEMETRY: WeberHubAuditRow[] = [
     unconstrainedStatus: 'REJECTED (hits footprint)',
     unconstrainedRoadOffset: '30.9 m off-road',
     constrainedRoadSetback: '0.0 m',
-    polygonClearance: '16.67 m',
+    polygonClearance: '15.37 m',
     demElevM: '295.0 m ASL',
     demSlopeDeg: '1.69° (<=5°)',
+    zoneLabel: 'Street Centerline Hub (residential)',
     status: 'PASS',
   },
 ];
@@ -185,5 +230,5 @@ export const WEBER_HUB_TELEMETRY: WeberHubAuditRow[] = [
 export const POLYGON_CLEARANCE_BY_SCENARIO: Record<string, string> = {
   '3_houses': '12.44 m',
   '10_cluster': '9.90 m',
-  al_dyar_compound: '16.67 m',
+  al_dyar_compound: '15.37 m',
 };

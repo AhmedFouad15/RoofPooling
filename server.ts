@@ -26,19 +26,29 @@ function readJsonFile<T = unknown>(fullPath: string): T | null {
 }
 
 function loadScenarios() {
-  if (!cachedScenarios) {
+  if (!isProd || !cachedScenarios) {
     cachedScenarios = readJsonFile(scenariosPath);
   }
   return cachedScenarios;
 }
 
 function loadAnalytics() {
-  if (!cachedAnalytics) {
+  if (!isProd || !cachedAnalytics) {
     cachedAnalytics = {
       bessSweep: readJsonFile(path.join(role2Dir, 'role2_bess_sizing_sweep.json')),
       cableAudit: readJsonFile(path.join(role2Dir, 'role2_bess_siting_cable_audit.json')),
       dispatch8760: readJsonFile(path.join(role2Dir, 'role2_stage2_bess_dispatch_8760.json')),
       solarAudit: readJsonFile(path.join(role2Dir, 'role2_stage1_solar_audit.json')),
+      eehcBenchmarks: {
+        capmas_avg_household_size: 4.18,
+        national_residential_sales_gwh_yr: 63415,
+        tiers: [
+          { id: 'national_avg', kwhPerPersonYr: 604 },
+          { id: 'urban_apt', kwhPerPersonYr: 1250 },
+          { id: 'new_cairo_compound', kwhPerPersonYr: 2000 },
+          { id: 'high_ac_villa', kwhPerPersonYr: 3000 },
+        ],
+      },
     };
   }
   return cachedAnalytics as {
@@ -46,6 +56,7 @@ function loadAnalytics() {
     cableAudit: JsonRecord | null;
     dispatch8760: JsonRecord | null;
     solarAudit: JsonRecord | null;
+    eehcBenchmarks: JsonRecord;
   };
 }
 
@@ -55,7 +66,7 @@ function round(value: number, digits = 2) {
 }
 
 function loadHardware() {
-  if (!cachedRole2Hardware) {
+  if (!isProd || !cachedRole2Hardware) {
     cachedRole2Hardware = readJsonFile(path.join(role2Dir, 'role2_hardware_recommendations.json'));
   }
   return cachedRole2Hardware as JsonRecord | null;
@@ -97,7 +108,7 @@ function buildRole2Hardware() {
 }
 
 function buildRole2Summary() {
-  if (cachedRole2Summary) return cachedRole2Summary;
+  if (isProd && cachedRole2Summary) return cachedRole2Summary;
 
   const analytics = loadAnalytics();
   const sweep = (analytics.bessSweep?.sweep as JsonRecord[] | undefined) ?? [];
@@ -131,10 +142,10 @@ function buildRole2Summary() {
       compact_hosts: 26,
       host_radius_m: 140.1,
       hub: {
-        lat: hub.lat ?? 30.019479,
-        lon: hub.lon ?? 31.471495,
+        lat: hub.lat ?? 30.019327,
+        lon: hub.lon ?? 31.471492,
         road_setback_m: hub.road_dist_m ?? 0,
-        min_building_clearance_m: hub.min_building_edge_clearance_m ?? 16.67,
+        min_building_clearance_m: hub.min_building_edge_clearance_m ?? 15.37,
         dem_elev_m_asl: hub.dem_elev_m_asl ?? 295.0,
         slope_deg: hub.dem_slope_deg ?? 1.69,
       },
@@ -150,19 +161,19 @@ function buildRole2Summary() {
         dc_balance_residual_kwh: alDyar.dc_balance_residual_kwh ?? 0,
       },
       economics_at_490kwh: {
-        total_capex_egp: knee?.total_capex_compact_cable_egp ?? 14575195,
-        phase1_irr_pct: knee?.phase1_zero_export_irr_pct ?? 9.86,
-        full_eaas_irr_pct: knee?.compound_full_irr_pct ?? 16.93,
-        full_payback_yrs: knee?.compound_full_payback_yrs ?? 6.62,
+        total_capex_egp: knee?.total_capex_compact_cable_egp ?? 14554110,
+        phase1_irr_pct: knee?.phase1_zero_export_irr_pct ?? 9.87,
+        full_eaas_irr_pct: knee?.compound_full_irr_pct ?? 16.96,
+        full_payback_yrs: knee?.compound_full_payback_yrs ?? 6.61,
         backup_autonomy_hrs: knee?.backup_autonomy_hrs ?? 2.95,
       },
       cable_audit: {
-        total_conductor_m: cable.total_conductor_m ?? 2808.2,
-        shared_trench_m: cable.shared_street_trench_m ?? 1263.7,
-        max_vdrop_pct: cable.max_vdrop_pct ?? 2.21,
+        total_conductor_m: cable.total_conductor_m ?? 2762.6,
+        shared_trench_m: cable.shared_street_trench_m ?? 1243.2,
+        max_vdrop_pct: cable.max_vdrop_pct ?? 2.46,
         iec_pass: cable.all_feeders_iec_compliant ?? true,
-        annual_i2r_loss_pct: cable.annual_i2r_loss_pct ?? 0.82,
-        total_cable_trench_capex_egp: cable.total_cable_trench_capex_egp ?? 1298795,
+        annual_i2r_loss_pct: cable.annual_i2r_loss_pct ?? 0.81,
+        total_cable_trench_capex_egp: cable.total_cable_trench_capex_egp ?? 1277710,
       },
     },
     endpoints: {
