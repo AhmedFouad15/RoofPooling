@@ -117,11 +117,11 @@ All 26 compact Al Dyar solar hosts connect to hub `(30.019479° N, 31.471495° E
 # 5. Live 3D Prototype Integration (`app/data/scenarios.json`)
 
 Running `scripts/build_pilot_geojson.py` now ingests all Role 2 outputs dynamically into [app/data/scenarios.json](file:///C:/Users/Ahmed/roof-pooling-giw26/app/data/scenarios.json) (**2,137.1 KB**) and surfaces seasonal shading, true Role 2 CAPEX/IRR, and BESS KPIs directly in [app/index.html](file:///C:/Users/Ahmed/roof-pooling-giw26/app/index.html):
-* **`1_house`:** Focus shaded roof `#1548345` (**`4.8 kWp`** actual GBA array / `5 kWh` air pack, `156,600 EGP`), **`8.93%` annual / `32.14%` winter GBA shading**, **`-43.6%`** peak shave (`10.1 yr` life, `163` BMS derates) — proving standalone disadvantage.
-* **`3_houses`:** `3` roofs (`2` pooled, **`40.8 kWp / 40 kWh`**, `1.13M EGP`, `17.86%` IRR), `SCR 55.3%`, `-32.3%` peak kW, **`max ΔV = 0.43%`**.
-* **`10_cluster`:** `10` roofs (`5` pooled, **`119.4 kWp / 120 kWh`**, `3.34M EGP`, `18.31%` IRR), **`-25.6%` diversity peak gain**, `-20%` storage sizing, `-36.0%` peak kW, **`max ΔV = 1.21%`**.
-* **`al_dyar_compound`:** `894` habitable GBA roofs (**`26` compact hosts = `493.2 kWp < 500 kW`** / `490 kWh` liquid LFP, **`14.58M EGP`**, **`16.93%` EaaS IRR**, `6.62 yr` payback, `509.0 tCO2/yr`), `SCR 65.1%`, **`-25.1%` peak kW**, `0` derated hrs, **`max ΔV = 2.21% <= 3%`**.
-* **`district_heatmap`:** `1,491` habitable roofs (`1,137` high-ROI score `>= 75`), **`20,546 kWp` bankable PV**, `38.56M kWh/yr` yield, `21,208 tCO2/yr`.
+* **`1_house`:** Focus shaded roof `#1548345` (**`4.8 kWp`** actual GBA array / `5 kWh` air pack, `156,600 EGP`, `12.73 yrs` payback at 6% esc., `8.25%` IRR), **`8.93%` annual / `32.14%` winter GBA shading**, **`-43.6%`** peak shave (`10.1 yr` life, `163` BMS derates) — proving standalone disadvantage.
+* **`3_houses`:** `3` roofs (`2` pooled, **`40.8 kWp / 40 kWh`**, `1.13M EGP`, `6.38 yr` payback, `17.58%` IRR @ Tier 7 `2.74`), `SCR 55.3%`, `-32.3%` peak kW, **`max ΔV = 0.43%`**.
+* **`10_cluster`:** `10` roofs (`5` pooled, **`119.4 kWp / 120 kWh`**, `3.34M EGP`, `6.21 yr` payback, `18.03%` IRR @ Tier 7 `2.74`), **`-25.6%` diversity peak gain**, `-20%` storage sizing, `-36.0%` peak kW, **`max ΔV = 1.21%`**.
+* **`al_dyar_compound`:** `894` habitable GBA roofs (**`26` compact hosts = `493.2 kWp < 500 kW`** / `490 kWh` liquid LFP, **`14.58M EGP`**, **`16.93%` EaaS IRR**, `6.62 yr` payback, `509.0 tCO2/yr` full pool / `331.4 t` Ph-1), `SCR 65.1%`, **`-25.1%` peak kW**, `0` derated hrs, **`max ΔV = 2.21% <= 3%`**.
+* **`district_heatmap`:** `1,491` habitable roofs (`1,137` high-ROI score `>= 75`, `43` shaded `>= 5%` loss or score `< 60`), **`20,546 kWp` bankable PV**, `38.56M kWh/yr` yield, `21,208 tCO2/yr`.
 
 ## 5.1 Role 2 Verified Engineering Artifacts & Cross-Role Sign-Off
 

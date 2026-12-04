@@ -6,6 +6,8 @@ This report presents a bottom-up financial, cost, revenue, and regulatory analys
 
 > [!IMPORTANT]
 > <strong>Headline Financial Proof (10-Building Cluster Comparison):</strong> Pooling 120 kWp of solar onto the top 5–6 unshaded roofs with one shared 120 kWh LFP battery cuts total upfront CAPEX by <strong>23.3% (saving 1.095M EGP)</strong>, increases Year-1 electricity output by <strong>17.6%</strong>, shortens payback from 8.4–10.8 years down to <strong>5.7–6.6 years</strong>, and lifts project IRR to <strong>13.6%–20.2%</strong>.
+>
+> <em>Pilot Calibration Note:</em> This baseline sensitivity report reproduces <code>scripts/calc_financials.py</code> (using the rounded Global Solar Atlas <code>1,804 kWh/kWp/yr</code> Cairo benchmark and <code>500 kWp</code> round capacity). For the live 3D GlobalBuildingAtlas + PVGIS-SARAH3 (<code>1,876.77 kWh/kWp/yr</code>) + IEC 60364 cable-audited Al Dyar pilot figures displayed in the interactive 3D dashboard (<code>493.2 kWp / 490 kWh</code>, <code>14.58M EGP</code> CAPEX, <code>6.62-yr</code> EaaS payback, <code>16.93%</code> IRR, <code>509.0 tCO₂/yr</code>), see <code>docs/source_md/role2_technical_report.md</code> and <code>app/data/scenarios.json</code>.
 
 ### Core Business Pillars at a Glance
 

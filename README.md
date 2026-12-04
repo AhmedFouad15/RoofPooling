@@ -37,8 +37,10 @@ roof-pooling-giw26/
 │   ├── calc_financials.py          # Multi-scale & EaaS SPV financial comparison model
 │   └── calc_startup_pl.py          # 3-Year Platform P&L projection (SaaS + EPC Design + EaaS)
 ├── app/
-│   ├── index.html                  # Executive 3D MapLibre + Deck.gl interactive dashboard (Role 1 GBA + Role 2 seasonal/BESS KPIs)
-│   └── data/scenarios.json         # Pre-computed 5-scale New Cairo scenarios (2,137.1 KB)
+│   ├── index.html                  # Executive 3D MapLibre + Deck.gl interactive dashboard (Role 1 GBA + Role 2 seasonal/BESS KPIs + Custom Pool)
+│   └── data/
+│       ├── scenarios.json          # Pre-computed 5-scale New Cairo scenarios (2,160.1 KB)
+│       └── scenarios.js            # Offline file:// fallback bundle for double-clicking index.html
 └── data/
     ├── role1_geospatial/           # Clipped Official GBA 3D GeoJSONs (WGS84 & EPSG:32636), OSM roads/zones & DEM/STAC audits
     ├── role2_optimization/         # Live 8,760h PVGIS CSV (540.4 KB), Stage 1/2 JSON audits & 5-scale scored GeoJSON packages

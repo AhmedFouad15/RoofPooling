@@ -6,8 +6,8 @@
 
 Every task in this execution plan maps directly to the official **GIW26 Hackathon Evaluation Rubric** (30% Technical & Spatial Precision, 25% Design & Experience, 25% Business & Operational Feasibility, 20% Interdisciplinary Integration) and uses an **overlapping Lead + Contributor structure** so every workstream has single-point ownership plus backup support:
 
-1. **Executive Product Design:** An adult-facing, investor-ready 3D interactive web dashboard (zero childish gamification) showing Roof Pooling across four scales: **1 House → 3 Houses → Full Compound → City District**.
-2. **Audited Business & Regulatory Depth:** Grounded in real EgyptERA tariffs (**2.74–2.79 EGP/kWh**), Global Solar Atlas yields (**1,804 kWh/kWp/yr**), **5.1–6.6 year** pooled payback, and the **≤ 500 kW** Self-Consumption license-exemption advantage.
+1. **Executive Product Design:** An adult-facing, investor-ready 3D interactive web dashboard (zero childish gamification) showing Roof Pooling across five scales (`1 House → 3 Houses → 10 Buildings → Al Dyar Compound → City District`) plus live `Custom Pool` click-selection.
+2. **Audited Business & Regulatory Depth:** Grounded in real EgyptERA tariffs (**2.74–2.79 EGP/kWh**), live PVGIS v5.3 SARAH3 yields (**1,876.77 kWh/kWp/yr**), **6.21–6.62 year** EaaS payback, and the **< 500 kW** Self-Consumption license-exemption advantage.
 3. **Real-World Idea & Customer Verification:** External feedback from Cairo solar EPCs, a rapid survey of Greater Cairo residents/compound dwellers, and satellite/Street View ground-truthing of the 3D building dataset.
 
 > [!IMPORTANT]
@@ -21,7 +21,7 @@ Every task in this execution plan maps directly to the official **GIW26 Hackatho
 | :--- | :--- | :--- |
 | **Technical & Spatial Precision (30%)** | Static 2D map with hand-drawn pins and unverified guesses | Clips **Greater Cairo 3D GlobalBuildingAtlas** (`1.shp`/`2.shp` in `EPSG:32636`), computes **3D neighbor shading**, applies a **60% Cairo roof usability factor**, ground-truths with **Esri World Imagery / Sentinel-2**, and solves constrained **shared BESS siting** near roads, parking, and transformers. |
 | **Design & Experience (25%)** | Plain slideshow or static GIS screenshots | Live **interactive 3D web dashboard** (MapLibre + Deck.gl or PyDeck) with 3D extruded buildings color-coded by solar score, animated energy-flow arcs to the optimal battery node, and an instant 4-scale switcher. |
-| **Business & Operational Feasibility (25%)** | Generic claim that "solar saves money" | Presents **23.3% CAPEX reduction**, **16.8%–22.6% IRR**, **500 kWp Compound EaaS cash-flow splits** (20% resident discount + 10% roof-host credit), **plus real validation** from Cairo solar installers and resident surveys. |
+| **Business & Operational Feasibility (25%)** | Generic claim that "solar saves money" | Presents **23.3% CAPEX reduction**, **16.93%–18.03% EaaS IRR**, **493.2 kWp Compound EaaS cash-flow splits** (20% resident discount + 10% roof-host credit), **plus real validation** from Cairo solar installers and resident surveys. |
 | **Interdisciplinary Integration (20%)** | Disconnected technical slides with no cohesive product story | Uses a deliberate **Lead + Contributor** model across GIS, optimization, UI/UX, outreach, and business strategy—with every teammate explaining their contribution on camera. |
 
 ---
@@ -46,17 +46,17 @@ Each role has **one Lead** (accountable for final delivery and quality) supporte
   1. Select **1 recognizable New Cairo pilot compound** (e.g., in the 5th Settlement near GUC) plus a **3-house street cluster** *(Abdullah + Carlos)*.
   2. Clip `1.shp` / `2.shp` in QGIS and reproject to **EPSG:32636**; export clean GeoJSON with `id`, `footprint_m2`, and `height_m` *(Abdullah + Mark)*.
   3. Overlay the 3D footprints on **Esri World Imagery**, **Google Street View**, and recent **Sentinel-2** imagery to confirm construction status and visually justify the **60% Cairo roof usability factor** *(Abdullah + Carlos)*.
-  4. Extract OpenStreetMap **roads (`highway`)**, **parking (`amenity=parking`)**, and **transformers (`power=transformer`)** via `OSMnx` so the optimization engine receives clean constraint layers *(Mark + Abdullah)*.
+  4. Extract OpenStreetMap **roads (`highway`)**, **parking (`amenity=parking`)**, and **transformers (`power=transformer`)** via Overpass API so the optimization engine receives clean constraint layers *(Mark + Abdullah)*.
 
 ## Role 2: Solar & Battery Optimization
 *Lead:* **Mark Fahim** | *Contributor:* **Ahmed Fouad**
 
 * **Primary Objective:** Build the Python spatial scoring engine that powers the 3D simulation.
 * **Action Checklist:**
-  1. Pull Greater Cairo solar yield and hourly temperature benchmarks from **PVGIS v5.3** (`1,804 kWh/kWp/yr`) and **NASA POWER** *(Mark)*.
-  2. Build **Stage 1 (Roof Pool Selector):** Use `pvlib` solar angles + neighbor `height_m` to model winter/summer shading and exclude heavily shadowed rooftops *(Mark + Ahmed)*.
-  3. Build **Stage 2 (Optimal Battery Placement):** Estimate each building’s electricity demand from **3D volume** (`footprint_m2 × height_m`), then compute the optimal `(lat, lon)` inside open/parking ground minimizing weighted cable distance (`Pooled Solar Roofs → BESS Hub → Demand Buildings`) within 25m of an access road *(Mark + Ahmed)*.
-  4. Export four clean GeoJSON layers matching the UI schema: `1_house`, `3_houses`, `compound`, and `district_heatmap`.
+  1. Pull Greater Cairo solar yield and hourly temperature benchmarks from **PVGIS v5.3** (`1,876.77 kWh/kWp/yr` SARAH3) and **NASA POWER** *(Mark)*.
+  2. Build **Stage 1 (Roof Pool Selector):** Use Spencer/NOAA solar angles, Faiman cell thermal model, and 108-ray `cKDTree` neighbor `height_m` shading to exclude heavily shadowed rooftops *(Mark + Ahmed)*.
+  3. Build **Stage 2 (Optimal Battery Placement):** Run 8,760h Water-Filling LFP dispatch, then compute the constrained Weber `(lat, lon)` inside open/parking ground minimizing weighted cable distance within 25m of an access road and `<= 3.0%` IEC voltage drop *(Mark + Ahmed)*.
+  4. Export five clean GeoJSON layers matching the UI schema: `1_house`, `3_houses`, `10_cluster`, `al_dyar_compound`, and `district_heatmap`.
 
 ## Role 3: 3D UI/UX & Interactive Prototype
 *Lead:* **Shahed Saad Alhaj** | *Contributor:* **Ahmed Fouad**
@@ -128,6 +128,6 @@ Share this short Google Form / WhatsApp poll with 15–25 Greater Cairo homeowne
 | :--- | :--- | :--- | :--- |
 | **0:00 – 0:40** | **The Problem & "Carpooling" Hook** *(Ahmed / Team)* | Quick Cairo rooftop B-roll (shaded low roofs next to tall towers, water tanks) + tariff graphic (**2.74–2.79 EGP/kWh**) | Why solo rooftop solar fails in Cairo—and how **Roof Pooling** works like carpooling for sunlight, roofs, and batteries. |
 | **0:40 – 1:45** | **Ground-Truth & Market Validation** *(Abdullah & Carlos)* | 3D footprints overlaid on **Esri World Imagery** (60% usability check) + resident survey chart + Cairo solar EPC feedback quote | Proves your data handles outdated imagery/roof clutter and proves real Cairo residents and installers want this model. |
-| **1:45 – 3:15** | **Live 3D Geospatial Engine Demo** *(Mark & Shahed)* | **Live screen-recording** of your 3D web prototype toggling **1 House → 3 Houses → Full Compound → District Heatmap** | Show 3D neighbor-shading exclusions, top pooled roofs lighting up green, and the shared BESS snapping to open/parking ground near roads & transformers. |
-| **3:15 – 4:45** | **Business Model & Financial Proof** *(Ahmed & Mark)* | Clean animated cash-flow split on the **500 kWp Compound EaaS Deal** + **3-Year SaaS/Design P&L** | Show **23.3% lower CAPEX**, **5.1–6.8 yr payback**, **16.8%–22.6% IRR**, **20% resident savings**, **10% host lease credit**, and **≤ 500 kW** EgyptERA compliance. |
-| **4:45 – 5:35** | **Impact & Scalable Future** *(Whole Team)* | **119–496 tons CO₂/yr avoided**, 2–4°C rooftop cooling, evening peak relief, and all 5 teammates on camera | Close with how Roof Pooling scales from one New Cairo compound to rooftops across Greater Cairo. |
+| **1:45 – 3:15** | **Live 3D Geospatial Engine Demo** *(Mark & Shahed)* | **Live screen-recording** of your 3D web prototype toggling **1 House → 3 Houses → 10 Buildings → Al Dyar Compound → District Heatmap** | Show 3D neighbor-shading exclusions, top pooled roofs lighting up green, 24h Water-Filling dispatch, and the shared BESS snapping to open ground within 25m of roads. |
+| **3:15 – 4:45** | **Business Model & Financial Proof** *(Ahmed & Mark)* | Clean animated cash-flow split on the **493.2 kWp Compound EaaS Deal** + **3-Year SaaS/Design P&L** | Show **23.3% lower CAPEX**, **6.21–6.62 yr payback**, **16.93%–18.03% IRR**, **20% resident savings**, **10% host lease credit**, and **< 500 kW** EgyptERA compliance. |
+| **4:45 – 5:35** | **Impact & Scalable Future** *(Whole Team)* | **123–509 tons CO₂/yr avoided**, 2–4°C rooftop cooling, evening peak relief (`-25.1%`), and all 5 teammates on camera | Close with how Roof Pooling scales from one New Cairo compound to rooftops across Greater Cairo. |
