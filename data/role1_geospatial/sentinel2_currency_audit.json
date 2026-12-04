@@ -1,0 +1,64 @@
+{
+  "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1/search",
+  "collection": "sentinel-2-l2a",
+  "query_bbox_wgs84": [
+    31.428,
+    30.002,
+    31.48,
+    30.024
+  ],
+  "cloud_filter": "< 5%",
+  "scenes_returned": 5,
+  "scenes": [
+    {
+      "scene_id": "S2C_MSIL2A_20261203T083321_R021_T36RUU_20261203T120932",
+      "datetime_utc": "2026-12-03T08:33:21.025000Z",
+      "platform": "Sentinel-2C",
+      "mgrs_tile": "36RUU",
+      "cloud_cover_pct": 2.9831,
+      "mean_solar_zenith_deg": 54.42,
+      "mean_solar_azimuth_deg": 162.31,
+      "nodata_pct": 0.0
+    },
+    {
+      "scene_id": "S2B_MSIL2A_20261118T083139_R021_T36RUU_20261118T123356",
+      "datetime_utc": "2026-11-18T08:31:39.024000Z",
+      "platform": "Sentinel-2B",
+      "mgrs_tile": "36RUU",
+      "cloud_cover_pct": 0.0039,
+      "mean_solar_zenith_deg": 51.37,
+      "mean_solar_azimuth_deg": 162.61,
+      "nodata_pct": 0.0
+    },
+    {
+      "scene_id": "S2C_MSIL2A_20261024T083021_R021_T36RUU_20261024T121205",
+      "datetime_utc": "2026-10-24T08:30:21.025000Z",
+      "platform": "Sentinel-2C",
+      "mgrs_tile": "36RUU",
+      "cloud_cover_pct": 3.8329,
+      "mean_solar_zenith_deg": 44.17,
+      "mean_solar_azimuth_deg": 160.0,
+      "nodata_pct": 0.0
+    },
+    {
+      "scene_id": "S2B_MSIL2A_20261019T082939_R021_T36RUU_20261019T123214",
+      "datetime_utc": "2026-10-19T08:29:39.024000Z",
+      "platform": "Sentinel-2B",
+      "mgrs_tile": "36RUU",
+      "cloud_cover_pct": 2.143,
+      "mean_solar_zenith_deg": 42.55,
+      "mean_solar_azimuth_deg": 158.93,
+      "nodata_pct": 0.0
+    },
+    {
+      "scene_id": "S2A_MSIL2A_20260916T083521_R021_T36RUU_20260916T132413",
+      "datetime_utc": "2026-09-16T08:35:21.025000Z",
+      "platform": "Sentinel-2A",
+      "mgrs_tile": "36RUU",
+      "cloud_cover_pct": 0.0027,
+      "mean_solar_zenith_deg": 31.87,
+      "mean_solar_azimuth_deg": 147.04,
+      "nodata_pct": 0.0
+    }
+  ]
+}

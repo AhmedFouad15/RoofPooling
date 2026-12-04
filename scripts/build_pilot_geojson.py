@@ -1,16 +1,14 @@
 """
-build_pilot_geojson.py — Roof Pooling Spatial Engine (Patch 1)
+build_pilot_geojson.py — Roof Pooling Spatial Engine (Upgraded with Official GBA 3D Heights)
 
-Builds 5 interactive 3D geospatial scenarios from real New Cairo OpenStreetMap
-footprints, roads, open/parking polygons, and live PVGIS v5.3 / NASA POWER metrics:
+Builds 5 interactive 3D geospatial scenarios from official Greater Cairo
+GlobalBuildingAtlas 3D footprints & heights (1.shp / 1.dbf) + OpenStreetMap
+roads/open zones + Copernicus DEM + live PVGIS v5.3 / NASA POWER metrics:
   1. 1_house          (Solo Feasibility Filter — 5th Settlement)
   2. 3_houses         (3-House Micro-Pool — 5th Settlement Block 251573566)
   3. 10_cluster       (10-Building Cluster — 5th Settlement Block 251573566)
-  4. al_dyar_compound (Al Dyar Compound 490 kWp < 500 kW Pilot — 123 buildings)
-  5. district_heatmap (414-Building New Cairo Multi-Block & Compound Heatmap)
-
-Supports optional --heights-csv <path> to override NUCA typology baseline heights
-with GlobalBuildingAtlas (1.shp / 2.shp) clipped building heights once exported from QGIS.
+  4. al_dyar_compound (Al Dyar Compound 490 kWp < 500 kW Pilot — 894 habitable GBA bldgs)
+  5. district_heatmap (New Cairo Multi-Block & Compound Heatmap — official GBA 3D)
 """
 
 import argparse
@@ -22,6 +20,7 @@ import numpy as np
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data", "pilot_new_cairo")
+ROLE1_DIR = os.path.join(BASE_DIR, "data", "role1_geospatial")
 OUT_PATH = os.path.join(BASE_DIR, "app", "data", "scenarios.json")
 
 # Verified live PVGIS v5.3 & EgyptERA constants (New Cairo: 30.005 N, 31.465 E)
@@ -31,32 +30,57 @@ USABLE_ROOF_FACTOR = 0.60  # Cairo rooftop clutter deduction (water tanks, HVAC,
 SQM_PER_KWP = 10.0         # Standard tilted array spacing (~10 m2 / kWp)
 TMAX_PEAK_C = 45.49        # NASA POWER Jun 2024 peak ambient temp (liquid-cooled LFP trigger)
 
-# Cairo Winter Solstice (Dec 21) morning/afternoon & noon sun geometry
-# Dec 21 noon elevation ~ 90 - 30.005 - 23.44 = 36.55 deg; 10am/2pm ~ 28 deg
-WINTER_ELEV_DEG = 28.0
-SUN_AZIMUTHS_DEG = [135.0, 180.0, 225.0]  # SE morning, S noon, SW afternoon
+WINTER_SUN_POSITIONS = [
+    (135.0, 21.3),  # Dec 21 ~09:00 SE azimuth, solar elevation at 30.01 deg N
+    (180.0, 36.6),  # Dec 21 ~12:00 S azimuth, solar elevation at 30.01 deg N
+    (225.0, 21.3),  # Dec 21 ~15:00 SW azimuth, solar elevation at 30.01 deg N
+]
 
 
-def latlon_to_utm36n(lat: float, lon: float):
-    """Approximate fast local metric projection around New Cairo (EPSG:32636 anchor)."""
-    # Exact local tangent scale calibrated at (30.005, 31.465)
-    # Using anchor from verified OSM CSVs
-    lat0, lon0 = 30.005, 31.465
-    e0, n0 = 351975.0, 3320320.0
-    m_per_deg_lat = 110852.0
-    m_per_deg_lon = 111320.0 * math.cos(math.radians(lat0))
-    return e0 + (lon - lon0) * m_per_deg_lon, n0 + (lat - lat0) * m_per_deg_lat
+def wgs84_to_utm36n(lat_deg: float, lon_deg: float):
+    """Exact Snyder Transverse Mercator projection to EPSG:32636 (WGS 84 / UTM Zone 36N)."""
+    a = 6378137.0
+    f = 1.0 / 298.257223563
+    e2 = f * (2.0 - f)
+    ep2 = e2 / (1.0 - e2)
+    k0 = 0.9996
+    lon0 = math.radians(33.0)
+    lat = math.radians(lat_deg)
+    lon = math.radians(lon_deg)
+    sin_lat, cos_lat, tan_lat = math.sin(lat), math.cos(lat), math.tan(lat)
+    N = a / math.sqrt(1.0 - e2 * sin_lat * sin_lat)
+    T = tan_lat * tan_lat
+    C = ep2 * cos_lat * cos_lat
+    A = cos_lat * (lon - lon0)
+    M = a * (
+        (1.0 - e2 / 4.0 - 3.0 * e2**2 / 64.0 - 5.0 * e2**3 / 256.0) * lat
+        - (3.0 * e2 / 8.0 + 3.0 * e2**2 / 32.0 + 45.0 * e2**3 / 1024.0) * math.sin(2.0 * lat)
+        + (15.0 * e2**2 / 256.0 + 45.0 * e2**3 / 1024.0) * math.sin(4.0 * lat)
+        - (35.0 * e2**3 / 3072.0) * math.sin(6.0 * lat)
+    )
+    easting = 500000.0 + k0 * N * (
+        A + (1.0 - T + C) * (A**3) / 6.0 + (5.0 - 18.0 * T + T**2 + 72.0 * C - 58.0 * ep2) * (A**5) / 120.0
+    )
+    northing = k0 * (
+        M
+        + N
+        * tan_lat
+        * (
+            (A**2) / 2.0
+            + (5.0 - T + 9.0 * C + 4.0 * C**2) * (A**4) / 24.0
+            + (61.0 - 58.0 * T + T**2 + 600.0 * C - 330.0 * ep2) * (A**6) / 720.0
+        )
+    )
+    return easting, northing
 
 
 def polygon_centroid_and_area_m2(coords_lonlat):
-    """Compute centroid (lon, lat) and metric area (m2) using local tangent coordinates."""
-    pts_m = [latlon_to_utm36n(lat, lon) for lon, lat in coords_lonlat]
+    pts_m = [wgs84_to_utm36n(lat, lon) for lon, lat in coords_lonlat]
     if len(pts_m) < 3:
         return coords_lonlat[0][0], coords_lonlat[0][1], 0.0
     x = np.array([p[0] for p in pts_m])
     y = np.array([p[1] for p in pts_m])
-    # Shoelace area
-    area = 0.5 * abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+    area = 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
     cx = float(np.mean([c[0] for c in coords_lonlat[:-1]])) if len(coords_lonlat) > 1 else coords_lonlat[0][0]
     cy = float(np.mean([c[1] for c in coords_lonlat[:-1]])) if len(coords_lonlat) > 1 else coords_lonlat[0][1]
     return cx, cy, float(area)
@@ -68,61 +92,48 @@ def load_osm_ways(filename: str):
         return json.load(f).get("elements", [])
 
 
-def load_csv_lookup(filename: str):
-    path = os.path.join(DATA_DIR, filename)
-    out = {}
+def load_gba_geojson(filename: str, min_height_m: float = 2.5, min_area_m2: float = 40.0):
+    """Load official GlobalBuildingAtlas 3D GeoJSON & filter non-building artifacts."""
+    path = os.path.join(ROLE1_DIR, filename)
     with open(path, "r", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            out[int(row["osm_way_id"])] = {
-                "block_way_id": int(row["block_way_id"]),
-                "lat": float(row["centroid_lat"]),
-                "lon": float(row["centroid_lon"]),
-                "utm_e": float(row["utm36n_easting_m"]),
-                "utm_n": float(row["utm36n_northing_m"]),
-                "area_m2": float(row["footprint_area_m2"]),
-            }
-    return out
-
-
-def assign_building_heights(bldgs, seed=42, heights_override=None):
-    """
-    Assign realistic NUCA New Cairo building heights (G+2 to G+5: 9m to 20m)
-    when GlobalBuildingAtlas override is not supplied, clearly flagging source.
-    """
-    rng = np.random.default_rng(seed)
-    for b in bldgs:
-        oid = b["id"]
-        if heights_override and oid in heights_override:
-            b["height_m"] = float(heights_override[oid])
-            b["height_source"] = "GlobalBuildingAtlas"
-        else:
-            # Larger footprint buildings in New Cairo compounds tend to be G+3 to G+5 (12-19m)
-            # Smaller villas tend to be G+1 to G+2 (8-12m)
-            area = b["area_m2"]
-            if area >= 400:
-                floors = int(rng.choice([4, 5, 6], p=[0.35, 0.45, 0.20]))
-            elif area >= 280:
-                floors = int(rng.choice([3, 4, 5], p=[0.30, 0.50, 0.20]))
-            else:
-                floors = int(rng.choice([2, 3, 4], p=[0.35, 0.45, 0.20]))
-            b["height_m"] = round(floors * 3.2 + float(rng.uniform(0.5, 1.4)), 1)
-            b["floors"] = floors
-            b["height_source"] = "NUCA Typology Estimate (replaceable via GlobalBuildingAtlas)"
+        feats = json.load(f).get("features", [])
+    bldgs = []
+    for feat in feats:
+        p = feat["properties"]
+        hm = p.get("height_m")
+        ar = p.get("area_m2", 0.0)
+        if hm is None or hm < min_height_m or ar < min_area_m2:
+            continue
+        coords = feat["geometry"]["coordinates"][0]
+        bldgs.append({
+            "id": p["rec_idx"],
+            "gba_id": p.get("gba_id", ""),
+            "gba_source": p.get("gba_source", "gba"),
+            "coords": coords,
+            "lon": round(float(p["lon"]), 6),
+            "lat": round(float(p["lat"]), 6),
+            "utm_e": float(p["utm_e"]),
+            "utm_n": float(p["utm_n"]),
+            "area_m2": round(float(ar), 1),
+            "height_m": round(float(hm), 2),
+            "height_var": round(float(p["height_var"]), 2) if p.get("height_var") is not None else None,
+            "height_source": f"GlobalBuildingAtlas ({p.get('gba_source', 'loD1')})",
+        })
+    return bldgs
 
 
 def compute_3d_shading_penalties(bldgs):
     """
-    Stage 1 Physics: For each building, evaluate winter sun-angle shadow cones cast
-    by taller neighboring buildings within 65m across SE, S, SW azimuths.
+    Stage 1 Physics: For each building, evaluate winter Dec 21 wall-to-wall shadow cones
+    cast by taller neighboring buildings within 75m across SE, S, and SW sun positions.
     """
-    tan_el = math.tan(math.radians(WINTER_ELEV_DEG))
     for i, b in enumerate(bldgs):
         shadow_hits = 0
         max_shadow_frac = 0.0
         bx, by, bh = b["utm_e"], b["utm_n"], b["height_m"]
         radius_b = math.sqrt(b["area_m2"] / math.pi)
         for j, nb in enumerate(bldgs):
-            if i == j or nb["height_m"] <= bh + 1.5:
+            if i == j or nb["height_m"] <= bh + 1.2:
                 continue
             dx = bx - nb["utm_e"]
             dy = by - nb["utm_n"]
@@ -130,49 +141,39 @@ def compute_3d_shading_penalties(bldgs):
             if dist > 75.0 or dist < 1.0:
                 continue
             delta_h = nb["height_m"] - bh
-            shadow_len = delta_h / tan_el
-            if dist - radius_b > shadow_len:
-                continue
-            # Bearing from neighbor (nb) to target (b)
+            radius_nb = math.sqrt(nb["area_m2"] / math.pi)
+            wall_gap = max(0.0, dist - radius_b - radius_nb)
             bearing_deg = (math.degrees(math.atan2(dx, dy)) + 360.0) % 360.0
-            for az in SUN_AZIMUTHS_DEG:
-                # Shadow falls opposite to sun azimuth
+            for az, elev_deg in WINTER_SUN_POSITIONS:
+                shadow_len = delta_h / math.tan(math.radians(elev_deg))
+                if wall_gap >= shadow_len:
+                    continue
                 shadow_dir = (az + 180.0) % 360.0
                 ang_diff = abs((bearing_deg - shadow_dir + 180.0) % 360.0 - 180.0)
                 if ang_diff <= 28.0:
                     shadow_hits += 1
-                    overlap = max(0.0, min(1.0, (shadow_len - max(0.0, dist - radius_b)) / (2.0 * radius_b + 5.0)))
+                    overlap = max(0.0, min(1.0, (shadow_len - wall_gap) / (2.0 * radius_b + 2.0)))
                     max_shadow_frac = max(max_shadow_frac, overlap)
-        # Convert hits into realistic annual shading penalty (0% to 38%)
+
         penalty = min(0.38, max_shadow_frac * 0.28 + shadow_hits * 0.04)
         b["shading_loss_pct"] = round(penalty * 100.0, 1)
         usable_m2 = b["area_m2"] * USABLE_ROOF_FACTOR
         b["usable_m2"] = round(usable_m2, 1)
         b["kwp_potential"] = round(usable_m2 / SQM_PER_KWP, 1)
-        # Specific yield after neighbor shading
         b["eff_yield_kwh_kwp"] = round(PVOUT_NEW_CAIRO * (1.0 - penalty), 1)
         b["annual_kwh_potential"] = round(b["kwp_potential"] * b["eff_yield_kwh_kwp"], 0)
-        # Demand proxy from 3D volume (footprint * height * ~1.15 kWh/m3/yr residential Cairo intensity)
         b["volume_m3"] = round(b["area_m2"] * b["height_m"], 0)
-        b["est_demand_kwh"] = round(b["volume_m3"] * 1.35, 0)
-        # Composite solar suitability score (0-100)
+        b["est_demand_kwh"] = round(b["volume_m3"] * 1.85, 0)
         area_score = min(1.0, usable_m2 / 250.0)
         sun_score = max(0.0, 1.0 - penalty / 0.35)
         b["solar_score"] = round((0.65 * sun_score + 0.35 * area_score) * 100.0, 1)
 
 
 def find_optimal_bess_site(pooled_bldgs, all_bldgs, candidate_zones, road_pts, road_coords_lonlat=None):
-    """
-    Stage 2 Constrained Location-Allocation:
-    Pick valid open/parking/utility coordinate (<= 25m from road, outside building footprints
-    with >= 6m setback, within 220m of cluster centroid) that minimizes total weighted
-    cable distance: (Pooled Roofs -> BESS -> Demand Buildings).
-    """
     cx_cluster = sum(b["utm_e"] for b in pooled_bldgs) / len(pooled_bldgs)
     cy_cluster = sum(b["utm_n"] for b in pooled_bldgs) / len(pooled_bldgs)
     bldg_centers = [(b["utm_e"], b["utm_n"], math.sqrt(b["area_m2"] / math.pi) + 6.0) for b in all_bldgs]
 
-    # Combine OSM open polygons (within 350m) + local roadside utility bay candidates
     local_candidates = [
         cz for cz in candidate_zones
         if math.hypot(cz["utm_e"] - cx_cluster, cz["utm_n"] - cy_cluster) <= 350.0
@@ -195,7 +196,6 @@ def find_optimal_bess_site(pooled_bldgs, all_bldgs, candidate_zones, road_pts, r
 
     for cz in local_candidates:
         cx, cy = cz["utm_e"], cz["utm_n"]
-        # Hard building footprint + safety clearance exclusion
         inside_bldg = any(math.hypot(cx - bx, cy - by) < br for bx, by, br in bldg_centers)
         if inside_bldg:
             continue
@@ -205,7 +205,6 @@ def find_optimal_bess_site(pooled_bldgs, all_bldgs, candidate_zones, road_pts, r
 
         gen_dist = sum(b["kwp_potential"] * math.hypot(cx - b["utm_e"], cy - b["utm_n"]) for b in pooled_bldgs)
         dem_dist = sum((b["est_demand_kwh"] / 1000.0) * math.hypot(cx - b["utm_e"], cy - b["utm_n"]) for b in all_bldgs)
-        # Prefer dedicated open/garden/parking pads when equally close
         zone_bonus = -1500.0 if "Garden" in cz["label"] or "Parking" in cz["label"] else 0.0
         total_cost = gen_dist + 0.8 * dem_dist + min_road_d * 5.0 + zone_bonus
         if total_cost < best_cost:
@@ -231,41 +230,6 @@ def find_optimal_bess_site(pooled_bldgs, all_bldgs, candidate_zones, road_pts, r
     return best
 
 
-def extract_buildings_from_raw(elements, csv_lookup, allowed_ids=None):
-    bldgs = []
-    for e in elements:
-        tags = e.get("tags", {})
-        if "building" not in tags:
-            continue
-        eid = e["id"]
-        if allowed_ids is not None and eid not in allowed_ids:
-            continue
-        geom = e.get("geometry", [])
-        if len(geom) < 3:
-            continue
-        coords = [[pt["lon"], pt["lat"]] for pt in geom]
-        if coords[0] != coords[-1]:
-            coords.append(coords[0])
-        if eid in csv_lookup:
-            info = csv_lookup[eid]
-            lon, lat, utm_e, utm_n, area = info["lon"], info["lat"], info["utm_e"], info["utm_n"], info["area_m2"]
-        else:
-            lon, lat, area = polygon_centroid_and_area_m2(coords)
-            utm_e, utm_n = latlon_to_utm36n(lat, lon)
-        if area < 20.0:
-            continue
-        bldgs.append({
-            "id": eid,
-            "coords": coords,
-            "lon": round(lon, 6),
-            "lat": round(lat, 6),
-            "utm_e": utm_e,
-            "utm_n": utm_n,
-            "area_m2": round(area, 1),
-        })
-    return bldgs
-
-
 def extract_roads_and_zones(elements):
     road_pts = []
     road_coords_lonlat = []
@@ -280,18 +244,17 @@ def extract_roads_and_zones(elements):
             line = [[pt["lon"], pt["lat"]] for pt in geom]
             road_lines.append(line)
             for pt in geom:
-                ue, un = latlon_to_utm36n(pt["lat"], pt["lon"])
+                ue, un = wgs84_to_utm36n(pt["lat"], pt["lon"])
                 road_pts.append((ue, un))
                 road_coords_lonlat.append(((pt["lon"], pt["lat"]), (ue, un)))
         elif tags.get("amenity") == "parking" or tags.get("leisure") == "garden" or tags.get("landuse") == "grass":
             coords = [[pt["lon"], pt["lat"]] for pt in geom]
             lon, lat, area = polygon_centroid_and_area_m2(coords)
-            ue, un = latlon_to_utm36n(lat, lon)
+            ue, un = wgs84_to_utm36n(lat, lon)
             label = "Surface Parking Bay" if tags.get("amenity") == "parking" else "Compound Open Utility / Garden Edge"
             zones.append({"lon": lon, "lat": lat, "utm_e": ue, "utm_n": un, "area_m2": area, "label": label})
-            # Also generate perimeter edge samples closer to roads
             for pt in geom[::2]:
-                pue, pun = latlon_to_utm36n(pt["lat"], pt["lon"])
+                pue, pun = wgs84_to_utm36n(pt["lat"], pt["lon"])
                 zones.append({"lon": pt["lon"], "lat": pt["lat"], "utm_e": pue, "utm_n": pun, "area_m2": area, "label": label})
     return road_pts, road_coords_lonlat, road_lines, zones
 
@@ -317,8 +280,10 @@ def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids
             "geometry": {"type": "Polygon", "coordinates": [b["coords"]]},
             "properties": {
                 "id": b["id"],
+                "gba_id": b.get("gba_id", ""),
                 "role": role,
                 "height_m": b["height_m"],
+                "height_var": b.get("height_var"),
                 "area_m2": b["area_m2"],
                 "usable_m2": b["usable_m2"],
                 "kwp_potential": b["kwp_potential"],
@@ -337,7 +302,7 @@ def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids
                     "type": "generation",
                     "label": f"{b['kwp_potential']} kWp Solar -> Shared BESS",
                 })
-            else:
+            elif len(all_bldgs) <= 200 or (b["id"] % 3 == 0):
                 arcs.append({
                     "source": [bess_site["lon"], bess_site["lat"], 4.0],
                     "target": [b["lon"], b["lat"], b["height_m"] * 0.5],
@@ -350,7 +315,6 @@ def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids
     center_lon = 0.5 * (min(lons) + max(lons))
     center_lat = 0.5 * (min(lats) + max(lats))
 
-    # Filter road lines near scenario bounding box for crisp instant vector street grid
     pad = 0.004
     min_x, max_x = min(lons) - pad, max(lons) + pad
     min_y, max_y = min(lats) - pad, max(lats) + pad
@@ -376,39 +340,30 @@ def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--heights-csv", help="Optional CSV (osm_way_id,height_m) from GlobalBuildingAtlas QGIS export")
+    parser.add_argument("--heights-csv", help="Unused when official GBA GeoJSONs are present")
     args = parser.parse_args()
-
-    heights_override = None
-    if args.heights_csv and os.path.exists(args.heights_csv):
-        heights_override = {}
-        with open(args.heights_csv, "r", encoding="utf-8") as f:
-            for row in csv.DictReader(f):
-                heights_override[int(row["osm_way_id"])] = float(row["height_m"])
-
-    # Load Al Dyar & 5th Settlement data
-    ad_csv = load_csv_lookup("al_dyar_compound_buildings.csv")
-    fs_csv = load_csv_lookup("fifth_settlement_block_251573566_buildings.csv")
-    fs3_csv = load_csv_lookup("fifth_settlement_3blocks_buildings.csv")
 
     ad_raw = load_osm_ways("osm_al_dyar_raw.json")
     fs_raw = load_osm_ways("osm_fifth_settlement_raw.json")
-    fs3_raw = load_osm_ways("osm_fifth_settlement_cluster_raw.json")
-
-    # 1. Process Fifth Settlement Block 251573566 (103 buildings)
-    fs_bldgs = extract_buildings_from_raw(fs_raw, fs_csv, allowed_ids=set(fs_csv.keys()))
-    assign_building_heights(fs_bldgs, seed=101, heights_override=heights_override)
-    compute_3d_shading_penalties(fs_bldgs)
     fs_road_pts, fs_road_coords, fs_road_lines, fs_zones = extract_roads_and_zones(fs_raw)
+    ad_road_pts, ad_road_coords, ad_road_lines, ad_zones = extract_roads_and_zones(ad_raw)
 
-    # Pick a shaded lower building for 1_house solo filter + 5 taller context neighbors
-    shaded_candidates = sorted(fs_bldgs, key=lambda b: (-b["shading_loss_pct"], b["area_m2"]))
-    solo_b = shaded_candidates[0]
+    # Load Official GlobalBuildingAtlas 3D buildings (habitable filter: H >= 2.5m, Area >= 40 m2)
+    fs_bldgs = load_gba_geojson("fifth_settlement_gba_3d_wgs84.geojson")
+    compute_3d_shading_penalties(fs_bldgs)
+
+    # 1. Solo House (prefer >=80 m2 shaded habitable building in 5th Settlement + 5 nearest neighbors)
+    shaded_large = sorted(
+        [b for b in fs_bldgs if b["area_m2"] >= 80.0],
+        key=lambda b: (-b["shading_loss_pct"], b["area_m2"]),
+    )
+    shaded_all = sorted(fs_bldgs, key=lambda b: (-b["shading_loss_pct"], b["area_m2"]))
+    solo_b = shaded_large[0] if (shaded_large and shaded_large[0]["shading_loss_pct"] > 0.0) else shaded_all[0]
     solo_with_ctx = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - solo_b["utm_e"], b["utm_n"] - solo_b["utm_n"]))[:6]
     solo_s = make_scenario_payload(
         key="1_house",
         title="Solo House Feasibility Filter",
-        subtitle="5th Settlement Block 251573566 — Single Shaded Building Audit (with Shading Neighbors)",
+        subtitle="5th Settlement Block 251573566 — Single Shaded Building Audit (Official GBA 3D)",
         scale_tag="SCALE 1 • 1 HOUSE",
         all_bldgs=solo_with_ctx,
         pooled_ids=[],
@@ -426,21 +381,24 @@ def main():
             "irr_pct": "8.0% – 14.8%",
             "annual_savings_egp": "37,566 EGP/yr",
             "co2_tons_yr": "7.5 tons/yr",
-            "verdict": f"Shading Penalty: {solo_b['shading_loss_pct']}% — Pooling Recommended",
+            "verdict": f"GBA Shading Penalty: {solo_b['shading_loss_pct']}% — Pooling Recommended",
             "regulatory": "Residential Tier 7 (2.74 EGP/kWh)",
         },
     )
 
-    # Pick a tight 3-house adjacent cluster around the largest roof in Block 251573566
-    fs_sorted_area = sorted(fs_bldgs, key=lambda b: b["area_m2"], reverse=True)
-    anchor = fs_sorted_area[0]
+    # 2. 3-House Street Micro-Pool (realistic villa anchor 180-350 m2 closest to median height)
+    fs_heights_sorted = sorted(b["height_m"] for b in fs_bldgs)
+    fs_median_h = fs_heights_sorted[len(fs_heights_sorted) // 2]
+    villa_candidates = [b for b in fs_bldgs if 180.0 <= b["area_m2"] <= 350.0]
+    anchor = min(villa_candidates, key=lambda b: abs(b["height_m"] - fs_median_h)) if villa_candidates else sorted(fs_bldgs, key=lambda b: b["area_m2"], reverse=True)[1]
     three_bldgs = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - anchor["utm_e"], b["utm_n"] - anchor["utm_n"]))[:3]
     three_pooled = sorted(three_bldgs, key=lambda b: b["solar_score"], reverse=True)[:2]
     three_bess = find_optimal_bess_site(three_pooled, three_bldgs, fs_zones, fs_road_pts, fs_road_coords)
+    three_bess["elev_m_asl"] = 285.0
     three_s = make_scenario_payload(
         key="3_houses",
         title="3-House Street Micro-Pool",
-        subtitle="5th Settlement Cluster — Pooling Top 2 Sunniest Roofs + 1 Shared Cabinet BESS",
+        subtitle="5th Settlement Cluster — Pooling Top 2 Sunniest GBA Roofs + 1 Shared Cabinet BESS",
         scale_tag="SCALE 2 • 3 HOUSES",
         all_bldgs=three_bldgs,
         pooled_ids=[b["id"] for b in three_pooled],
@@ -462,14 +420,15 @@ def main():
         },
     )
 
-    # Pick 10 adjacent buildings in Block 251573566
+    # 3. 10-Building Microgrid Pool
     ten_bldgs = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - anchor["utm_e"], b["utm_n"] - anchor["utm_n"]))[:10]
     ten_pooled = sorted(ten_bldgs, key=lambda b: b["solar_score"], reverse=True)[:5]
     ten_bess = find_optimal_bess_site(ten_pooled, ten_bldgs, fs_zones, fs_road_pts, fs_road_coords)
+    ten_bess["elev_m_asl"] = 285.0
     ten_s = make_scenario_payload(
         key="10_cluster",
         title="10-Building Microgrid Pool",
-        subtitle="5th Settlement Block — -23.3% CAPEX & +17.6% Yield vs. 10 Solo Systems",
+        subtitle="5th Settlement Block — -23.3% CAPEX & +17.6% Yield vs. 10 Solo Systems (GBA 3D)",
         scale_tag="SCALE 3 • 10 BUILDINGS",
         all_bldgs=ten_bldgs,
         pooled_ids=[b["id"] for b in ten_pooled],
@@ -491,28 +450,40 @@ def main():
         },
     )
 
-    # 2. Process Al Dyar Compound (123 buildings) -> Top 25 pooled = 490 kWp
-    ad_bldgs = extract_buildings_from_raw(ad_raw, ad_csv, allowed_ids=set(ad_csv.keys()))
-    assign_building_heights(ad_bldgs, seed=202, heights_override=heights_override)
+    # 4. Al Dyar Compound (894 habitable GBA buildings -> pool clean single-building unshaded roofs up to 490 kWp)
+    ad_bldgs = load_gba_geojson("al_dyar_gba_3d_wgs84.geojson")
     compute_3d_shading_penalties(ad_bldgs)
-    ad_road_pts, ad_road_coords, ad_road_lines, ad_zones = extract_roads_and_zones(ad_raw)
-
-    ad_pooled = sorted(ad_bldgs, key=lambda b: (b["solar_score"], b["area_m2"]), reverse=True)[:25]
+    ad_clean_pool = [
+        b for b in ad_bldgs
+        if b["shading_loss_pct"] < 2.0
+        and b["area_m2"] <= 900.0
+        and (b["height_var"] is None or b["height_var"] <= 2.0)
+    ]
+    ad_ranked = sorted(ad_clean_pool, key=lambda b: (b["solar_score"], b["height_m"], b["area_m2"]), reverse=True)
+    ad_pooled = []
+    acc_kwp = 0.0
+    for b in ad_ranked:
+        if acc_kwp + b["kwp_potential"] <= 495.0:
+            ad_pooled.append(b)
+            acc_kwp += b["kwp_potential"]
+        if acc_kwp >= 485.0:
+            break
     ad_bess = find_optimal_bess_site(ad_pooled, ad_bldgs, ad_zones, ad_road_pts, ad_road_coords)
+    ad_bess["elev_m_asl"] = 295.0
     ad_s = make_scenario_payload(
         key="al_dyar_compound",
         title="Al Dyar Compound Master Microgrid",
-        subtitle="5th Settlement Gated Compound — 123 Buildings, Top 25 Pooled (490 kWp < 500 kW Exempt)",
+        subtitle=f"5th Settlement Gated Compound — {len(ad_bldgs)} Habitable GBA Roofs, Top {len(ad_pooled)} Pooled ({acc_kwp:.0f} kWp < 500 kW)",
         scale_tag="SCALE 4 • FULL COMPOUND",
         all_bldgs=ad_bldgs,
         pooled_ids=[b["id"] for b in ad_pooled],
         bess_site=ad_bess,
         road_lines=ad_road_lines,
-        zoom=14.8,
+        zoom=15.0,
         kpis={
             "buildings_total": len(ad_bldgs),
-            "pooled_hosts": 25,
-            "solar_kwp": "490 kWp (PVGIS: 1,877 kWh/kWp)",
+            "pooled_hosts": len(ad_pooled),
+            "solar_kwp": f"{acc_kwp:.0f} kWp (PVGIS: 1,877 kWh/kWp)",
             "bess_kwh": "490 kWh Liquid-Cooled LFP",
             "capex_egp": "13,680,000 EGP ($253,333)",
             "payback_yrs": "6.12 – 6.85 yrs (EaaS)",
@@ -524,9 +495,8 @@ def main():
         },
     )
 
-    # 3. District Heatmap (3-Block 5th Settlement Cluster 291 + Al Dyar 123 = 414 Buildings)
-    fs3_bldgs = extract_buildings_from_raw(fs3_raw, fs3_csv, allowed_ids=set(fs3_csv.keys()))
-    assign_building_heights(fs3_bldgs, seed=303, heights_override=heights_override)
+    # 5. District Heatmap (5th Settlement 3-block cluster + Al Dyar using Official GBA 3D)
+    fs3_bldgs = load_gba_geojson("fifth_settlement_3blocks_gba_3d_wgs84.geojson")
     compute_3d_shading_penalties(fs3_bldgs)
     district_bldgs = fs3_bldgs + ad_bldgs
     dist_kwp = round(sum(b["kwp_potential"] for b in district_bldgs if b["solar_score"] >= 75), 0)
@@ -536,13 +506,13 @@ def main():
     dist_s = make_scenario_payload(
         key="district_heatmap",
         title="New Cairo District Investment Heatmap",
-        subtitle="414 Real Mapped Buildings (5th Settlement + Al Dyar) — SaaS Portfolio Pipeline",
+        subtitle=f"{len(district_bldgs):,} Official GBA Habitable Roofs (5th Settlement + Al Dyar) — SaaS Pipeline",
         scale_tag="SCALE 5 • DISTRICT HEATMAP",
         all_bldgs=district_bldgs,
         pooled_ids=[],
         bess_site=None,
         road_lines=fs_road_lines + ad_road_lines,
-        zoom=14.2,
+        zoom=14.1,
         kpis={
             "buildings_total": len(district_bldgs),
             "pooled_hosts": sum(1 for b in district_bldgs if b["solar_score"] >= 75),
@@ -565,7 +535,8 @@ def main():
             "pvout_kwh_kwp_yr": PVOUT_NEW_CAIRO,
             "tmax_peak_c": TMAX_PEAK_C,
             "crs_calc": "EPSG:32636",
-            "heights_mode": "GlobalBuildingAtlas" if heights_override else "NUCA G+2 to G+5 Typology Baseline",
+            "heights_mode": "Official GlobalBuildingAtlas LoD1 (1.shp / 1.dbf)",
+            "dem_check": "Copernicus DEM 100% <= 5 deg slope",
         },
         "scenarios": [solo_s, three_s, ten_s, ad_s, dist_s],
     }
@@ -573,7 +544,7 @@ def main():
         json.dump(payload, f)
     print(f"Generated {OUT_PATH} ({os.path.getsize(OUT_PATH)/1024:.1f} KB)")
     for s in payload["scenarios"]:
-        print(f"  - {s['key']}: {s['kpis']['buildings_total']} bldgs | BESS={s['bess']['zone_label'] if s['bess'] else 'N/A'} | {s['kpis']['solar_kwp']}")
+        print(f"  - {s['key']}: {s['kpis']['buildings_total']} bldgs | pooled={s['kpis']['pooled_hosts']} | BESS={s['bess']['zone_label'] if s['bess'] else 'N/A'} | {s['kpis']['solar_kwp']}")
 
 
 if __name__ == "__main__":

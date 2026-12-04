@@ -1,0 +1,68 @@
+{
+  "pilot_bbox_wgs84": [
+    31.428,
+    30.002,
+    31.48,
+    30.024
+  ],
+  "overture_release": "2026-11-18.0 (part-00191)",
+  "overture_metrics": {
+    "pilot_bbox_count": 9869,
+    "al_dyar_count": 1252,
+    "fifth_settlement_block_251573566_count": 206,
+    "with_real_height": 0,
+    "height_completeness_pct": 0.0,
+    "with_num_floors": 3,
+    "source_breakdown": {
+      "Microsoft ML Buildings": 6192,
+      "Google Open Buildings": 1540,
+      "OpenStreetMap": 2137
+    }
+  },
+  "gba_metrics": {
+    "source": "Official GIW26 Greater Cairo 3D GlobalBuildingAtlas (1.shp / 1.dbf)",
+    "pilot_bbox": {
+      "raw_count": 12779,
+      "habitable_count_h25_a40": 9361,
+      "low_artifact_count": 3418,
+      "habitable_height_mean_m": 7.24,
+      "habitable_height_median_m": 7.38,
+      "habitable_height_p90_m": 9.1,
+      "habitable_height_max_m": 20.42,
+      "habitable_footprint_m2": 2709990.5,
+      "habitable_usable_60pct_m2": 1625994.3
+    },
+    "al_dyar_compound": {
+      "raw_count": 1506,
+      "habitable_count_h25_a40": 894,
+      "low_artifact_count": 612,
+      "habitable_height_mean_m": 6.59,
+      "habitable_height_median_m": 6.8,
+      "habitable_height_p90_m": 8.06,
+      "habitable_height_max_m": 11.07,
+      "habitable_footprint_m2": 204415.9,
+      "habitable_usable_60pct_m2": 122649.5
+    },
+    "fifth_settlement_block_251573566": {
+      "raw_count": 248,
+      "habitable_count_h25_a40": 190,
+      "low_artifact_count": 58,
+      "habitable_height_mean_m": 6.97,
+      "habitable_height_median_m": 7.32,
+      "habitable_height_p90_m": 8.32,
+      "habitable_height_max_m": 9.13,
+      "habitable_footprint_m2": 57194.1,
+      "habitable_usable_60pct_m2": 34316.5
+    }
+  },
+  "osm_metrics": {
+    "al_dyar_buildings": 123,
+    "al_dyar_footprint_m2": 31865.4,
+    "fifth_settlement_block_buildings": 103,
+    "fifth_settlement_block_footprint_m2": 34363.3,
+    "fifth_settlement_3blocks_buildings": 291,
+    "fifth_settlement_3blocks_footprint_m2": 97202.4,
+    "with_real_height": 0,
+    "height_completeness_pct": 0.0
+  }
+}

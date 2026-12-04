@@ -1,0 +1,19 @@
+{
+  "roads_exported": 2007,
+  "road_length_m": {
+    "al_dyar": 85525.5,
+    "fifth_settlement": 181366.1
+  },
+  "open_parking_zones_exported": 15,
+  "zone_area_by_type_m2": {
+    "garden": 27851.4,
+    "swimming_pool": 2000.5,
+    "parking": 3770.8,
+    "grass": 5436.3
+  },
+  "power_transformer_substation_check": {
+    "endpoint": "https://overpass.kumi.systems/api/interpreter",
+    "status": "error: Expecting value: line 1 column 1 (char 0)",
+    "features_found": 0
+  }
+}
