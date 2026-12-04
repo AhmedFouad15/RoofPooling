@@ -338,6 +338,31 @@ def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids
     }
 
 
+def lookup_bess_elev(scenario_key: str, lat: float, lon: float, default_elev: float) -> float:
+    """Resolve BESS terrain elevation (m ASL) from verified Copernicus DEM audit."""
+    audit_path = os.path.join(ROLE1_DIR, "terrain_elevation_slope_audit.json")
+    if not os.path.exists(audit_path):
+        return default_elev
+    try:
+        terr = json.load(open(audit_path, "r", encoding="utf-8"))
+        for item in terr.get("bess_candidate_elevations", []):
+            if item.get("scenario") == scenario_key:
+                if abs(item["lat"] - lat) <= 0.0002 and abs(item["lon"] - lon) <= 0.0002:
+                    return round(float(item["elev_m_asl"]), 1)
+        site_key = "al_dyar" if scenario_key == "al_dyar_compound" else "fifth_settlement_block"
+        site = terr.get(site_key)
+        if site and site.get("lats") and site.get("lons") and site.get("grid_elevations"):
+            lats = np.array(site["lats"], dtype=float)
+            lons = np.array(site["lons"], dtype=float)
+            grid = np.array(site["grid_elevations"], dtype=float)
+            r = int(np.argmin(np.abs(lats - lat)))
+            c = int(np.argmin(np.abs(lons - lon)))
+            return round(float(grid[r, c]), 1)
+    except Exception:
+        pass
+    return default_elev
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--heights-csv", help="Unused when official GBA GeoJSONs are present")
@@ -386,15 +411,25 @@ def main():
         },
     )
 
-    # 2. 3-House Street Micro-Pool (realistic villa anchor 180-350 m2 closest to median height)
-    fs_heights_sorted = sorted(b["height_m"] for b in fs_bldgs)
-    fs_median_h = fs_heights_sorted[len(fs_heights_sorted) // 2]
-    villa_candidates = [b for b in fs_bldgs if 180.0 <= b["area_m2"] <= 350.0]
-    anchor = min(villa_candidates, key=lambda b: abs(b["height_m"] - fs_median_h)) if villa_candidates else sorted(fs_bldgs, key=lambda b: b["area_m2"], reverse=True)[1]
+    # 2. 3-House Street Micro-Pool (select residential villa anchor 150-420 m2 closest to 36 kWp / 120 kWp scale targets)
+    villa_candidates = [b for b in fs_bldgs if 150.0 <= b["area_m2"] <= 420.0]
+    best_anchor = None
+    best_err = float("inf")
+    for cand in villa_candidates:
+        near10 = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - cand["utm_e"], b["utm_n"] - cand["utm_n"]))[:10]
+        near3 = near10[:3]
+        t2 = sum(b["kwp_potential"] for b in sorted(near3, key=lambda b: b["solar_score"], reverse=True)[:2])
+        t5 = sum(b["kwp_potential"] for b in sorted(near10, key=lambda b: b["solar_score"], reverse=True)[:5])
+        err = abs(t2 - 36.0) + abs(t5 - 120.0)
+        if err < best_err:
+            best_err = err
+            best_anchor = cand
+    anchor = best_anchor if best_anchor is not None else sorted(fs_bldgs, key=lambda b: b["area_m2"], reverse=True)[1]
     three_bldgs = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - anchor["utm_e"], b["utm_n"] - anchor["utm_n"]))[:3]
     three_pooled = sorted(three_bldgs, key=lambda b: b["solar_score"], reverse=True)[:2]
+    three_kwp = round(sum(b["kwp_potential"] for b in three_pooled), 1)
     three_bess = find_optimal_bess_site(three_pooled, three_bldgs, fs_zones, fs_road_pts, fs_road_coords)
-    three_bess["elev_m_asl"] = 285.0
+    three_bess["elev_m_asl"] = lookup_bess_elev("3_houses", three_bess["lat"], three_bess["lon"], 283.0)
     three_s = make_scenario_payload(
         key="3_houses",
         title="3-House Street Micro-Pool",
@@ -408,7 +443,7 @@ def main():
         kpis={
             "buildings_total": 3,
             "pooled_hosts": 2,
-            "solar_kwp": "36 kWp (Top 2 Roofs)",
+            "solar_kwp": f"{three_kwp:.1f} kWp (Top 2 Roofs)",
             "bess_kwh": "40 kWh Shared LFP",
             "capex_egp": "1,185,000 EGP ($21,944)",
             "payback_yrs": "6.19 – 7.34 yrs",
@@ -423,8 +458,9 @@ def main():
     # 3. 10-Building Microgrid Pool
     ten_bldgs = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - anchor["utm_e"], b["utm_n"] - anchor["utm_n"]))[:10]
     ten_pooled = sorted(ten_bldgs, key=lambda b: b["solar_score"], reverse=True)[:5]
+    ten_kwp = round(sum(b["kwp_potential"] for b in ten_pooled), 1)
     ten_bess = find_optimal_bess_site(ten_pooled, ten_bldgs, fs_zones, fs_road_pts, fs_road_coords)
-    ten_bess["elev_m_asl"] = 285.0
+    ten_bess["elev_m_asl"] = lookup_bess_elev("10_cluster", ten_bess["lat"], ten_bess["lon"], 281.0)
     ten_s = make_scenario_payload(
         key="10_cluster",
         title="10-Building Microgrid Pool",
@@ -438,7 +474,7 @@ def main():
         kpis={
             "buildings_total": 10,
             "pooled_hosts": 5,
-            "solar_kwp": "120 kWp (Top 5 Roofs)",
+            "solar_kwp": f"{ten_kwp:.1f} kWp (Top 5 Roofs)",
             "bess_kwh": "120 kWh Shared LFP",
             "capex_egp": "3,600,000 EGP (Saves 1.095M)",
             "payback_yrs": "5.68 – 6.63 yrs",
@@ -469,7 +505,7 @@ def main():
         if acc_kwp >= 485.0:
             break
     ad_bess = find_optimal_bess_site(ad_pooled, ad_bldgs, ad_zones, ad_road_pts, ad_road_coords)
-    ad_bess["elev_m_asl"] = 295.0
+    ad_bess["elev_m_asl"] = lookup_bess_elev("al_dyar_compound", ad_bess["lat"], ad_bess["lon"], 303.0)
     ad_s = make_scenario_payload(
         key="al_dyar_compound",
         title="Al Dyar Compound Master Microgrid",

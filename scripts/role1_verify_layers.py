@@ -135,6 +135,7 @@ def audit_overture_vs_gba_vs_osm(polys):
     gba_all = json.load(open(os.path.join(OUT_DIR, "new_cairo_pilot_gba_3d_wgs84.geojson"), encoding="utf-8"))["features"]
     gba_ad = json.load(open(os.path.join(OUT_DIR, "al_dyar_gba_3d_wgs84.geojson"), encoding="utf-8"))["features"]
     gba_fs1 = json.load(open(os.path.join(OUT_DIR, "fifth_settlement_gba_3d_wgs84.geojson"), encoding="utf-8"))["features"]
+    gba_fs3 = json.load(open(os.path.join(OUT_DIR, "fifth_settlement_3blocks_gba_3d_wgs84.geojson"), encoding="utf-8"))["features"]
 
     def habitable_stats(feats):
         hab = [f["properties"] for f in feats if (f["properties"]["height_m"] or 0) >= 2.5 and f["properties"]["area_m2"] >= 40.0]
@@ -172,6 +173,7 @@ def audit_overture_vs_gba_vs_osm(polys):
             "pilot_bbox": habitable_stats(gba_all),
             "al_dyar_compound": habitable_stats(gba_ad),
             "fifth_settlement_block_251573566": habitable_stats(gba_fs1),
+            "fifth_settlement_3blocks": habitable_stats(gba_fs3),
         },
         "osm_metrics": {
             "al_dyar_buildings": pilot_sum["osm_pilot_al_dyar_compound_251573210"]["building_count"],
@@ -282,7 +284,7 @@ def sample_dem_grid(name, lat_min, lat_max, lon_min, lon_max, rows=8, cols=8):
 
 def audit_terrain_dem():
     print("[3/4] Sampling Copernicus DEM elevation & slope grids...")
-    ad_dem = sample_dem_grid("Al Dyar Compound", 30.0085, 30.0212, 31.4665, 31.4748, rows=8, cols=8)
+    ad_dem = sample_dem_grid("Al Dyar Compound", 30.0078, 30.0214, 31.4618, 31.4745, rows=8, cols=8)
     fs_dem = sample_dem_grid("5th Settlement Block 251573566", 30.0060, 30.0106, 31.4342, 31.4389, rows=6, cols=6)
 
     # Also sample exact BESS coordinates from scenarios.json if available
@@ -366,12 +368,24 @@ def export_osm_constraints_and_power_check():
 out center tags;"""
     power_status = {}
     power_feats = []
-    for ep in ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]:
+    endpoints_tried = []
+    errors = []
+    for ep in [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+    ]:
+        endpoints_tried.append(ep)
         try:
             req = urllib.request.Request(ep, data=urllib.parse.urlencode({"data": q}).encode(), headers={"User-Agent": "RoofPooling-GIW26/1.0"})
             resp = json.loads(urllib.request.urlopen(req, timeout=25).read().decode("utf-8"))
             els = resp.get("elements", [])
-            power_status = {"endpoint": ep, "status": "ok", "features_found": len(els)}
+            power_status = {
+                "endpoint": ep,
+                "endpoints_tried": endpoints_tried,
+                "status": "ok",
+                "features_found": len(els),
+            }
             for p in els:
                 lat = p.get("lat") or p.get("center", {}).get("lat")
                 lon = p.get("lon") or p.get("center", {}).get("lon")
@@ -384,7 +398,14 @@ out center tags;"""
                     })
             break
         except Exception as e:
-            power_status = {"endpoint": ep, "status": f"error: {e}", "features_found": 0}
+            errors.append(f"{ep}: {e}")
+            power_status = {
+                "endpoint": ep,
+                "endpoints_tried": endpoints_tried,
+                "errors": errors,
+                "status": f"error: {e}",
+                "features_found": 0,
+            }
 
     if power_feats:
         with open(os.path.join(OUT_DIR, "power_grid_utm36n.geojson"), "w", encoding="utf-8") as f:

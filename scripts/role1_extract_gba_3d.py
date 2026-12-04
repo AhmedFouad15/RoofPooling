@@ -21,7 +21,13 @@ import numpy as np
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PILOT_DATA_DIR = os.path.join(BASE_DIR, "data", "pilot_new_cairo")
 OUT_DIR = os.path.join(BASE_DIR, "data", "role1_geospatial")
-CACHE_DIR = r"C:\Users\Ahmed\.gemini\antigravity-cli\brain\7e809c14-74b6-4335-a01c-29e05abb6eb9\scratch\gba_cache"
+DEFAULT_LOCAL_CACHE = os.path.join(BASE_DIR, ".gba_cache")
+LEGACY_SCRATCH_CACHE = r"C:\Users\Ahmed\.gemini\antigravity-cli\brain\7e809c14-74b6-4335-a01c-29e05abb6eb9\scratch\gba_cache"
+CACHE_DIR = os.environ.get("GBA_CACHE_DIR") or (
+    LEGACY_SCRATCH_CACHE
+    if os.path.exists(os.path.join(LEGACY_SCRATCH_CACHE, "1.shp"))
+    else DEFAULT_LOCAL_CACHE
+)
 
 SHP_FILE_ID = "1vJFB3XCnZisfNh_7F-seMRzM5YEvJ6vf"  # 1.shp (363,951,428 bytes)
 DBF_FILE_ID = "1Syo_zb8m4jy3O9q6cOJqAJfb57Rvzj0f"  # 1.dbf (1,981,622,735 bytes)

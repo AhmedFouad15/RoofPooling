@@ -35,7 +35,7 @@ roof-pooling-giw26/
 │   └── calc_startup_pl.py          # 3-Year Platform P&L projection (SaaS + EPC Design + EaaS)
 ├── app/
 │   ├── index.html                  # Executive 3D MapLibre + Deck.gl interactive dashboard (official GBA metadata)
-│   └── data/scenarios.json         # Pre-computed 5-scale New Cairo scenarios (1,951.0 KB)
+│   └── data/scenarios.json         # Pre-computed 5-scale New Cairo scenarios (1,954.3 KB)
 └── data/
     ├── role1_geospatial/           # Clipped Official GBA 3D GeoJSONs (WGS84 & EPSG:32636), OSM roads/zones & DEM/STAC audits
     └── pilot_new_cairo/            # Live empirical PVGIS v5.3, NASA POWER & OpenStreetMap pilot data
@@ -48,10 +48,10 @@ roof-pooling-giw26/
 * **PVGIS v5.3 (`PVGIS-SARAH3`, `30.005° N, 31.465° E`, 26° tilt):** `1,876.77 kWh/kWp/yr` (`2,230.36 kWh/m²/yr` GHI)
 * **NASA POWER Climatology (25-yr):** `21.82 °C` annual mean, `45.49 °C` extreme peak (Jun 2024) — driving liquid-cooled LFP BESS specs
 * **Official 3D Massing (`GlobalBuildingAtlas 1.shp / 1.dbf`):** `12,779` raw (`9,361` habitable `H >= 2.5 m, A >= 40 m²`) buildings in the New Cairo Pilot BBox with `100.0%` real LoD1 height completeness — vs. `0.0%` (`0 / 9,869`) real heights in Overture Maps `2026-11-18.0` and `0.0%` in OpenStreetMap
-* **Al Dyar Compound Upgrade (`OSM way 251573210`):** Official GBA uncovers **`894` habitable buildings (`204,415.9 m²` footprint, mean `6.59 m`)** vs. only `123` buildings (`31,865.4 m²`) mapped in OSM, plus `85,525.5 m` of OSM roads and `39,059.0 m²` total open utility/garden/parking zones across sites
-* **Copernicus DEM & Sentinel-2 L2A Verification:** `100.0%` of sampled DEM terrain grid points lie `<= 5.0°` slope (`0.43°–2.61°` in Al Dyar; `0.42°–3.39°` in 5th Settlement), backed by `5` cloud-free `< 5%` Sentinel-2 scenes on MGRS tile `36RUU` (latest `2026-12-03` at `2.98%` cloud)
+* **Al Dyar Compound Upgrade (`OSM way 251573210`):** Official GBA uncovers **`894` habitable buildings (`204,415.9 m²` footprint, mean `6.59 m`)** vs. only `123` buildings (`31,865.4 m²`) mapped in OSM, plus `42,230.5 m` intersecting compound roads (`85,525.5 m` corridor extract) and `39,059.0 m²` open utility/garden/parking zones across sites
+* **Copernicus DEM & Sentinel-2 L2A Verification:** `100.0%` of sampled DEM terrain grid points lie `<= 5.0°` slope (`0.65°–3.35°` across full 128.4 ha Al Dyar; `0.42°–3.39°` in 5th Settlement), backed by `5` cloud-free `< 5%` Sentinel-2 scenes on MGRS tile `36RUU` (latest `2026-12-03` at `2.98%` cloud)
 * **Top-15 Pooled Pilot (`490 kWp` — `< 500 kW` Law No. 87/2015 license-exempt):**
-  * **Pooled Clean Unshaded Roofs:** `15` single-building Al Dyar hosts (`8,164.9 m²` footprint, `489.8 kWp` -> `490 kWp` rounded) + `490 kWh` shared liquid-cooled LFP BESS (`295.0 m ASL` roadside setback pad)
+  * **Pooled Clean Unshaded Roofs:** `15` single-building Al Dyar hosts (`8,164.9 m²` footprint, `489.8 kWp` -> `490 kWp` rounded) + `490 kWh` shared liquid-cooled LFP BESS (`303.0 m ASL` live-queried roadside setback pad)
   * **Total CAPEX:** `13.68M EGP` (`$253,333 @ 54 EGP/USD`)
   * **Year-1 Generation & Carbon:** `919,617 kWh/yr` | `505.8 metric tons CO₂/yr` avoided
   * **EaaS Split (20% Resident Discount + 10% Host Credit):** `513,146 EGP` Year-1 resident savings | `205,259 EGP/yr` roof-host credits | `6.85-yr` payback & `16.4%` IRR base case (`6.12-yr` & `18.3%` unlevered / `24%+` levered with EBRD GEFF / CBE green debt)

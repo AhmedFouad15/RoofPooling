@@ -21,6 +21,7 @@ Thumbs.db
 *.qgz
 raw_gba_tiles/
 CairoBuildings/
+.gba_cache/
 
 # Preview PNGs & temp exports
 *_preview.png

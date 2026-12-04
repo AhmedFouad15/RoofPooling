@@ -299,14 +299,22 @@
     const DARK_STYLE = {
       version: 8,
       sources: {
-        carto: {
+        esriDark: {
           type: 'raster',
-          tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],
+          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
           tileSize: 256,
-          attribution: '&copy; OpenStreetMap &copy; CARTO'
+          attribution: '&copy; Esri, HERE, Garmin, OpenStreetMap'
+        },
+        esriDarkLabels: {
+          type: 'raster',
+          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
+          tileSize: 256
         }
       },
-      layers: [{ id: 'carto-dark', type: 'raster', source: 'carto' }]
+      layers: [
+        { id: 'esri-dark-base', type: 'raster', source: 'esriDark' },
+        { id: 'esri-dark-ref', type: 'raster', source: 'esriDarkLabels' }
+      ]
     };
 
     const ESRI_STYLE = {

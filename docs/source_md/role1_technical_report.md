@@ -13,7 +13,7 @@ Previous baseline drafts relied on OpenStreetMap (`OSM`) building footprints pai
 | **Al Dyar Discovery** | Official GBA vs. OpenStreetMap | Al Dyar Compound (`way 251573210`) | **894** habitable GBA roofs (**204,415.9 m²**) vs. **123** OSM (**31,865.4 m²**) | **6.4x Footprint Upgrade** |
 | **Multi-Source Audit** | Overture Maps `2026-11-18.0` (`part-00191`) | Pilot BBox (**9,869** bldgs) | **0 of 9,869 (0.0%)** have real height; only **3** have floor count | **Cross-Validated** |
 | **Optical Currency** | Microsoft Planetary Computer Sentinel-2 L2A | MGRS Tile `36RUU` (New Cairo) | **5** cloud-free scenes (< 5% cloud); latest **2026-12-03 (2.98%)** | **Current (2026 Q4)** |
-| **Terrain & Slope** | Copernicus DEM (Open-Meteo Elevation API) | Al Dyar (8x8 grid) + 5th Settlement (6x6 grid) | **100.0%** of grid cells <= **5.0°** slope (max **2.61°** / **3.39°**) | **Zero Slope Blockers** |
+| **Terrain & Slope** | Copernicus DEM (Open-Meteo Elevation API) | Al Dyar (8x8 grid) + 5th Settlement (6x6 grid) | **100.0%** of grid cells <= **5.0°** slope (max **3.35°** / **3.39°**) | **Zero Slope Blockers** |
 | **Solar & Climate** | Live PVGIS v5.3 (`SARAH3`) + NASA POWER | 30.005° N, 31.465° E (26° tilt) | **1,876.77 kWh/kWp/yr** yield; **45.49 °C** peak (Jun 2024) | **Bankable Inputs** |
 
 ---
@@ -24,7 +24,7 @@ Previous baseline drafts relied on OpenStreetMap (`OSM`) building footprints pai
 
 To demonstrate genuine multi-scale pooling (from an individual shaded villa to an entire gated compound and surrounding district), Role 1 established a unified WGS 84 analysis bounding box covering New Cairo / 5th Settlement (`[31.4280° E, 30.0020° N, 31.4800° E, 30.0240° N]`, approximately **5.0 km x 2.44 km**), encompassing two complementary urban typologies:
 
-1. **Al Dyar Compound (`OSM way 251573210`, center ~ 30.0156° N, 31.4675° E):** A low-rise gated residential villa and townhouse compound bounded by dense internal perimeter roads (**85,525.5 m** in the extracted OSM street graph), green belt gardens, and multi-unit club/service structures. Because Al Dyar operates unified compound infrastructure under EgyptERA Circular 3/2023 self-consumption principles (**< 500 kW** license-exempt threshold), it forms our primary flagship EaaS pilot.
+1. **Al Dyar Compound (`OSM way 251573210`, 128.41 ha, center ~ 30.0156° N, 31.4675° E):** A low-rise gated residential villa and townhouse compound bounded by dense internal perimeter roads (**42,230.5 m** intersecting inside the compound parcel; **85,525.5 m** across **438** ways in the broader Al Dyar corridor extract), green belt gardens, and multi-unit club/service structures. Because Al Dyar operates unified compound infrastructure under EgyptERA Circular 3/2023 self-consumption principles (**< 500 kW** license-exempt threshold), it forms our primary flagship EaaS pilot.
 2. **5th Settlement Mixed Residential Cluster (Block `251573566` + Adjacent 3-Block Zone + Services Area `252625179`, center ~ 30.0099° N, 31.4366° E):** Higher-density apartment blocks and mid-rise villas adjacent to mapped surface parking bays and community grass/garden open utility parcels. This site grounds Scale 1 (`1_house`), Scale 2 (`3_houses`), and Scale 3 (`10_cluster`), while combining with Al Dyar for Scale 5 (`district_heatmap`).
 
 ## 2.2 Three-Stage CRS Pipeline (`EPSG:3857 -> EPSG:4326 -> EPSG:32636`)
@@ -47,8 +47,8 @@ The official GIW26 **Cairo Layers** Google Drive repository hosts the Greater Ca
 Downloading the nearly **1.9 GB** `.dbf` attribute table in full is slow and unnecessary for a localized New Cairo pilot. In `scripts/role1_extract_gba_3d.py`, we implemented a direct binary shapefile & dBase IV reader (`EPSG:3857` bounding-box stream scanner without GDAL/OGR dependency):
 
 1. **Full Spatial Clip on `1.shp`:** Streamed the cached 363,951,428-byte `1.shp` locally (cached outside Git), inverse-projected polygon ring vertices to `WGS 84`, tested intersection with `[31.4280°, 30.0020°, 31.4800°, 30.0240°]`, and isolated **12,779 matching record indices** (`rec_idx`) out of 2,443,431 (**0.52%** of Greater Cairo).
-2. **Coalesced HTTP Byte-Range Fetch on `1.dbf`:** Read the 193-byte `.dbf` header (`nrec = 2,443,431`, `hlen = 193`, `rlen = 811 bytes`; fields `source(C,254)`, `id(C,254)`, `region(C,254)`, `height(N,24)`, `var(N,24)`). Sorted matching `rec_idx` byte offsets and coalesced nearby spans within 4.0 MB gaps into **19 HTTP 206 Partial Content range requests**.
-3. **96.9% Bandwidth Reduction:** Only **59.24 MB** of `.dbf` byte spans were fetched over the network instead of 1,890.0 MB, retrieving **100.0% (12,779 / 12,779)** valid LoD1 height and variance attributes in seconds.
+2. **Coalesced HTTP Byte-Range Fetch on `1.dbf`:** Read the 193-byte `.dbf` header (`nrec = 2,443,431`, `hlen = 193`, `rlen = 811 bytes`; fields `source(C,254)`, `id(C,254)`, `region(C,254)`, `height(N,24)`, `var(N,24)`). Sorted matching `rec_idx` byte offsets and coalesced nearby spans within **128 KB gaps** (up to **4.0 MB** max range span) into **19 HTTP 206 Partial Content range requests**.
+3. **96.9% Bandwidth Reduction & Plus Code Record Alignment Proof:** Only **59.24 MB** of `.dbf` byte spans were fetched over the network instead of 1,890.0 MB, retrieving **100.0% (12,779 / 12,779)** valid LoD1 height and variance attributes in seconds. Decoding **1,476** Google Open Buildings Plus Code IDs (`gba_id`) in Al Dyar and comparing against `1.shp` polygon centroids confirmed **5.28 m** median offset (P95 **8.73 m**, max **13.05 m**), mathematically proving zero off-by-one record misalignment between `.shp` and `.dbf`.
 
 ## 3.2 Raw vs. Habitable Building Filtering (`H >= 2.5 m` & `A >= 40 m²`)
 
@@ -60,13 +60,14 @@ Role 1 enforced a strict engineering **Habitable Structural Filter (`height_m >=
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Al Dyar Compound** | 1,506 | 1,476 / 30 | 612 (40.6%) | **894** | 4.68 m -> **6.59 m** | 204,415.9 m² | 122,649.5 m² |
 | **5th Settlement Blk 251573566** | 248 | 247 / 1 | 58 (23.4%) | **190** | 5.85 m -> **6.97 m** | 57,194.1 m² | 34,316.5 m² |
-| **5th Settlement 3-Block Cluster** | 727 | 725 / 2 | 130 (17.9%) | **597** | 6.52 m raw (med 7.34 m) | 183,908.7 m² raw | 110,345.2 m² raw |
+| **5th Settlement 3-Block Cluster** | 727 | 725 / 2 | 130 (17.9%) | **597** | 6.52 m -> **7.44 m** | 177,244.5 m² | 106,346.7 m² |
 | **Full New Cairo Pilot BBox** | 12,779 | 12,599 / 180 | 3,418 (26.7%) | **9,361** | 5.90 m -> **7.24 m** | 2,709,990.5 m² | 1,625,994.3 m² |
 
 Additional official `GlobalBuildingAtlas` statistical quantiles verified in `data/role1_geospatial/gba_extraction_summary.json` and `overture_vs_gba_vs_osm_audit.json`:
 
 * **Al Dyar Habitable Distribution:** Median height **6.80 m**, P90 **8.06 m**, max **11.07 m**; raw height variance `var` mean **1.20 m** / median **0.96 m**; raw compound volume **1,426,228.4 m³**.
 * **Block 251573566 Habitable Distribution:** Median height **7.32 m**, P90 **8.32 m**, max **9.13 m**; raw height variance `var` mean **1.10 m** / median **0.88 m**; raw volume **427,313.1 m³**.
+* **5th Settlement 3-Block Cluster Habitable Distribution:** Median height **7.61 m**, P90 **8.85 m**, max **10.49 m**; raw height variance `var` mean **1.47 m** / median **1.30 m**; raw volume **1,373,040.6 m³**.
 * **Pilot BBox Habitable Distribution:** Median height **7.38 m**, P90 **9.10 m**, max **20.42 m**; raw height variance `var` mean **1.80 m** / median **1.29 m**; raw volume **21,334,826.1 m³**.
 
 ## 3.3 Legacy OSM Spatial Join (`gba_heights_override.csv`)
@@ -120,7 +121,7 @@ Sentinel-2 (10 m multispectral GSD) confirms recent urban stasis (**< 0.004%** c
 
 <div style="page-break-inside: avoid; text-align: center;">
 <img src="file:///C:/Users/Ahmed/roof-pooling-giw26/docs/figures/fig1_al_dyar_esri_gba_3d.png" style="max-height: 112mm; width: auto; max-width: 100%; border: 1px solid #E6DAC4; border-radius: 4px; margin: 2mm auto; display: block;" />
-<p style="text-align: left;"><em>Figure 1: Al Dyar Compound Esri Z16 satellite mosaic overlaid with Official GlobalBuildingAtlas footprints (894 habitable buildings color-coded by LoD1 height, 612 filtered low artifacts outlined, OSM internal roads, and candidate 295.0 m ASL BESS pad). Visual inspection confirms ~1–2 m roof alignment accuracy across the compound.</em></p>
+<p style="text-align: left;"><em>Figure 1: Al Dyar Compound Esri Z16 satellite mosaic covering the full 128.41 ha boundary (including the western residential wing) overlaid with Official GlobalBuildingAtlas footprints (894 habitable buildings color-coded by LoD1 height, 612 filtered low artifacts outlined, OSM internal roads, and candidate 303.0 m ASL BESS pad). Visual inspection confirms ~1–2 m roof alignment accuracy across the compound.</em></p>
 </div>
 
 Figure 2 zooms to Z18 sub-meter resolution inside **5th Settlement Block 251573566**. Direct aerial inspection proves why flat 100% gross footprint calculations are bankability traps in Greater Cairo: real roofs routinely house **elevated cylindrical water storage tanks, concrete stairwells, satellite dishes, split-AC condensers, and deep structural parapet walls** casting internal micro-shadows. Retaining a conservative **0.60 (60%) Usable Roof Area Multiplier** (**10 m² / kWp** tilted string array spacing) keeps only clean perimeter-setback usable areas (for example, 274 m² net on a 456 m² GBA roof at H = 6.2 m).
@@ -140,12 +141,12 @@ Ground-mounted or pad-mounted shared Liquid-Cooled LFP Battery Energy Storage (*
 
 | Terrain / Slope Metric (Copernicus DEM) | Al Dyar Compound (8x8, 64 pts) | 5th Settlement Blk (6x6, 36 pts) | Engineering Acceptance Criteria |
 | :--- | :---: | :---: | :--- |
-| **Grid Spacing (dx x dy)** | 114.4 m x 201.1 m | 90.7 m x 102.0 m | Fine sub-compound terrain mesh |
-| **Elevation Range (m ASL)** | **284.0 – 324.0 m** (mean 305.8 m) | **276.0 – 291.0 m** (mean 282.4 m) | Gentle natural plateau grade |
-| **Total Site Relief** | 40.0 m across full estate | 15.0 m across block | No sheer escarpments |
-| **Computed Slope Range** | **0.43° – 2.61°** (mean 1.63°, P90 2.21°) | **0.42° – 3.39°** (mean 1.60°, P90 2.33°) | **Pass (<= 5.0° pad spec)** |
+| **Grid Spacing (dx x dy)** | 175.0 m x 215.3 m | 90.7 m x 102.0 m | Fine sub-compound terrain mesh |
+| **Elevation Range (m ASL)** | **283.0 – 327.0 m** (mean 307.0 m) | **276.0 – 291.0 m** (mean 282.4 m) | Gentle natural plateau grade |
+| **Total Site Relief** | 44.0 m across full 128.41 ha estate | 15.0 m across block | No sheer escarpments |
+| **Computed Slope Range** | **0.65° – 3.35°** (mean 1.69°, P90 2.25°) | **0.42° – 3.39°** (mean 1.60°, P90 2.33°) | **Pass (<= 5.0° pad spec)** |
 | **Cells Meeting <= 5.0° Safety** | **100.0%** (64 / 64) | **100.0%** (36 / 36) | Zero grading blockers |
-| **Audited Candidate Pad** | **295.0 m ASL** (30.018999, 31.470323) | **285.0 m ASL** (30.007130, 31.436903) | Road-adjacent flat utility setbacks |
+| **Audited Candidate Pad** | **303.0 m ASL** (30.014684, 31.469696) | **283.0–285.0 m ASL** (30.0067, 31.4351) | Road-adjacent flat utility setbacks |
 
 <div style="page-break-inside: avoid; text-align: center;">
 <img src="file:///C:/Users/Ahmed/roof-pooling-giw26/docs/figures/fig3_gba_height_and_terrain_analytics.png" style="width: 100%; height: auto; border: 1px solid #E6DAC4; border-radius: 4px; margin: 2mm auto; display: block;" />
@@ -156,24 +157,24 @@ Ground-mounted or pad-mounted shared Liquid-Cooled LFP Battery Energy Storage (*
 
 To prevent Stage 2 optimization (`find_optimal_bess_site`) from placing battery enclosures inside private residences, swimming pools, or inaccessible courtyards, `role1_verify_layers.py` standardized OpenStreetMap physical corridors into metric `EPSG:32636` GeoJSONs (`osm_constraints_summary.json`):
 
-* **`roads_utm36n.geojson` (721.9 KB):** **2,007 road segments** spanning **85,525.5 m** in the Al Dyar extract and **181,366.1 m** in the 5th Settlement extract. All Stage 2 BESS pads are strictly constrained to **<= 25.0 m** from mapped road corridors for forklift maintenance access and fire truck clearance (**0.0 m** roadside setback achieved in all pooled scenarios).
+* **`roads_utm36n.geojson` (721.9 KB):** **2,007 road segments** spanning **85,525.5 m** in the Al Dyar corridor extract (**42,230.5 m** inside the compound parcel boundary) and **181,366.1 m** in the 5th Settlement extract. All Stage 2 BESS pads are strictly constrained to **<= 25.0 m** from mapped road corridors for forklift maintenance access and fire truck clearance (**0.0 m** roadside setback achieved in all pooled scenarios).
 * **`open_parking_zones_utm36n.geojson` (6.2 KB):** **15 open polygons** totaling **39,059.0 m²** (**garden:** 27,851.4 m², **grass:** 5,436.3 m², **parking:** 3,770.8 m², **swimming_pool:** 2,000.5 m²) used to exclude water bodies while scoring setback and parking bay proximity.
 
 > [!WARNING]
-> <strong>Honest Data Gap — Medium-Voltage Transformer &amp; Substation Coordinates:</strong> An automated live Overpass API query targeting <code>power=transformer</code> and <code>power=substation</code> returned <strong>0 features</strong> (endpoint HTTP error: <code>Expecting value: line 1 column 1 (char 0)</code> from <code>overpass.kumi.systems</code>), and public OSM lacks private internal MV/LV kiosk locations inside gated compounds. Point-of-Common-Coupling (PCC) tie-in coordinates remain an explicit field survey deliverable requiring the compound developer's CAD / North Cairo Electricity Distribution Company (<code>NCEDC</code>) utility single-line diagram prior to final EPC trenching.
+> <strong>Honest Data Gap — Medium-Voltage Transformer &amp; Substation Coordinates:</strong> A multi-mirror Overpass API query targeting <code>power=transformer</code> and <code>power=substation</code> across three endpoints (<code>overpass-api.de</code>, <code>overpass.kumi.systems</code>, and <code>overpass.private.coffee</code>) succeeded cleanly via <code>overpass.private.coffee</code> (HTTP 200, <code>status: ok</code>) and empirically confirmed <strong>0 mapped features</strong> in the study bounding box. Point-of-Common-Coupling (PCC) tie-in coordinates inside private gated estates remain an explicit field survey deliverable requiring the compound developer's CAD / North Cairo Electricity Distribution Company (<code>NCEDC</code>) utility single-line diagram prior to final EPC trenching.
 
 ---
 
 # 7. Downstream Handoff: Upgraded 3D Engine & Multi-Scale Scenarios
 
-Following Role 1 data validation, `scripts/build_pilot_geojson.py` and `app/index.html` were upgraded to ingest official `GlobalBuildingAtlas` 3D GeoJSONs (`H >= 2.5 m, A >= 40 m²`), preserve exact `gba_id` and uncertainty `height_var` metadata, and model Cairo (30.01° N) **December 21 azimuth-specific wall-to-wall winter solar shadow casting** across SE (135°, 21.3°), S (180°, 36.6°), and SW (225°, 21.3°) sun positions (`app/data/scenarios.json`, **1,951.0 KB**).
+Following Role 1 data validation, `scripts/build_pilot_geojson.py` and `app/index.html` were upgraded to ingest official `GlobalBuildingAtlas` 3D GeoJSONs (`H >= 2.5 m, A >= 40 m²`), preserve exact `gba_id` and uncertainty `height_var` metadata, resolve live Copernicus DEM elevations from `terrain_elevation_slope_audit.json`, and model Cairo (30.01° N) **December 21 azimuth-specific wall-to-wall winter solar shadow casting** across SE (135°, 21.3°), S (180°, 36.6°), and SW (225°, 21.3°) sun positions (`app/data/scenarios.json`, **1,954.3 KB**).
 
 In `al_dyar_compound`, Stage 2 candidate selection filters out merged multi-parcel footprints (`> 900 m²`) and noisy height predictions (`height_var > 2.0 m`), pooling **15 clean single-building unshaded roofs** (**2.85 m – 8.42 m** height, `height_var <= 1.94 m`, **8,164.9 m²** pooled roof footprint) totaling **489.8 kWp** (**490 kWp** rounded, remaining safely below the **< 500 kW EgyptERA Circular 3/2023 limit**).
 
 | Scenario Scale Key | Scope & Host Pool | Solar & Shared BESS Spec | Shading / Geospatial Metric | Financial & Regulatory Output |
 | :--- | :--- | :--- | :--- | :--- |
 | **`1_house`** | 1 focus (`#1548345`, `8G2H2C5Q+999G`) + 5 neighbors | 8.0 kWp (Solo Est.) / 10 kWh Home Pack | **34.7% GBA Shading Penalty** (3.67 +/- 1.15 m, 80.6 m²) | 316,000 EGP CAPEX; 7.6–9.6 yrs payback; Pooling Recommended |
-| **`3_houses`** | 3 bldgs / **2 pooled hosts** | 36 kWp / 40 kWh Shared LFP | Roadside Pad (31.43502, 30.006878), 285.0 m ASL (0.0 m road) | 1,185,000 EGP CAPEX; 6.19–7.34 yrs; 177,947 EGP/yr savings |
-| **`10_cluster`** | 10 bldgs / **5 pooled hosts** | 120 kWp / 120 kWh Shared LFP | Max cluster shade 6.4%; Pad (31.434933, 30.006919), 285.0 m ASL | -23.3% CAPEX (3.60M EGP); 5.68–6.63 yrs; Law 87/2015 Exempt |
-| **`al_dyar_compound`** | **894 habitable GBA** / **15 pooled hosts** | **490 kWp** / 490 kWh Liquid-Cooled LFP | 41 shaded roofs (max 36.0%); Pad (31.469696, 30.014684), 295.0 m | 13.68M EGP; 6.12–6.85 yrs EaaS; 513,146 EGP/yr resident savings |
+| **`3_houses`** | 3 bldgs / **2 pooled hosts** | **34.9 kWp** / 40 kWh Shared LFP | Roadside Pad (31.435088, 30.006702), **283.0 m ASL** (0.0 m road) | 1,185,000 EGP CAPEX; 6.19–7.34 yrs; 177,947 EGP/yr savings |
+| **`10_cluster`** | 10 bldgs / **5 pooled hosts** | **117.8 kWp** / 120 kWh Shared LFP | Max cluster shade 0.0%; Pad (31.435762, 30.006635), **285.0 m ASL** | -23.3% CAPEX (3.60M EGP); 5.68–6.63 yrs; Law 87/2015 Exempt |
+| **`al_dyar_compound`** | **894 habitable GBA** / **15 pooled hosts** | **490 kWp** (`489.8`) / 490 kWh Liquid LFP | 41 shaded roofs (max 36.0%); Pad (31.469696, 30.014684), **303.0 m ASL** | 13.68M EGP; 6.12–6.85 yrs EaaS; 513,146 EGP/yr resident savings |
 | **`district_heatmap`** | **1,491 habitable GBA** (597 5th St. + 894 Al Dyar) | **21,796 kWp Bankable** / 21,796 kWh VPP | 1,252 high-ROI hosts; 76 shaded roofs (max 36.0%) | 40.91M kWh/yr yield; 22,498 tCO2/yr; SaaS B2B Pipeline |

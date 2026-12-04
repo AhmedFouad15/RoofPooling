@@ -117,8 +117,8 @@ def add_scale_bar(ax, w_px, h_px, span_lon_deg, lat_mid, bar_m=200):
 
 def make_fig1_al_dyar():
     print("[1/3] Generating Fig 1: Al Dyar Esri + GlobalBuildingAtlas 3D map...")
-    lat_min, lat_max = 30.0080, 30.0220
-    lon_min, lon_max = 31.4658, 31.4756
+    lat_min, lat_max = 30.0072, 30.0220
+    lon_min, lon_max = 31.4610, 31.4752
     img, w, h, to_px = fetch_esri_mosaic(lat_min, lat_max, lon_min, lon_max, z=16)
 
     gba = json.load(open(os.path.join(ROLE1_DIR, "al_dyar_gba_3d_wgs84.geojson"), encoding="utf-8"))["features"]
@@ -126,7 +126,7 @@ def make_fig1_al_dyar():
     ad_bound = [e["geometry"] for e in cb if e["id"] == 251573210][0]
     ad_raw = json.load(open(os.path.join(PILOT_DIR, "osm_al_dyar_raw.json"), encoding="utf-8"))["elements"]
 
-    fig, ax = plt.subplots(figsize=(9.5, 9.8), dpi=300, facecolor=PAL["bg"])
+    fig, ax = plt.subplots(figsize=(10.2, 9.8), dpi=300, facecolor=PAL["bg"])
     ax.imshow(img, extent=[0, w, h, 0])
 
     # OSM Roads
@@ -175,7 +175,7 @@ def make_fig1_al_dyar():
         ax.annotate(
             f"Candidate BESS Pad\n({ad_bess[0]['elev_m_asl']} m ASL)",
             xy=(bx, by),
-            xytext=(bx + w * 0.08, by - h * 0.04),
+            xytext=(bx + w * 0.05, by - h * 0.08),
             color="#FFFFFF",
             fontsize=8,
             fontweight="bold",

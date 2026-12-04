@@ -53,6 +53,17 @@
       "habitable_height_max_m": 9.13,
       "habitable_footprint_m2": 57194.1,
       "habitable_usable_60pct_m2": 34316.5
+    },
+    "fifth_settlement_3blocks": {
+      "raw_count": 727,
+      "habitable_count_h25_a40": 597,
+      "low_artifact_count": 130,
+      "habitable_height_mean_m": 7.44,
+      "habitable_height_median_m": 7.61,
+      "habitable_height_p90_m": 8.85,
+      "habitable_height_max_m": 10.49,
+      "habitable_footprint_m2": 177244.5,
+      "habitable_usable_60pct_m2": 106346.7
     }
   },
   "osm_metrics": {

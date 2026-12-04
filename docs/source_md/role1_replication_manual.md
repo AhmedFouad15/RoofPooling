@@ -28,17 +28,17 @@ All curated Role 1 deliverables live inside `data/role1_geospatial/`, `docs/figu
 | Artifact Path | Size | Verified Contents |
 | :--- | :---: | :--- |
 | `data/role1_geospatial/gba_extraction_summary.json` | 2.8 KB | Full GBA quantile stats + `414/414` OSM join logs |
-| `data/role1_geospatial/overture_vs_gba_vs_osm_audit.json` | 2.1 KB | GBA vs. Overture `2026-11-18.0` vs. OSM benchmark |
+| `data/role1_geospatial/overture_vs_gba_vs_osm_audit.json` | 2.5 KB | GBA (incl. 3-Blocks) vs. Overture `2026-11-18.0` vs. OSM |
 | `data/role1_geospatial/sentinel2_currency_audit.json` | 2.0 KB | 5 live `< 5%` cloud Sentinel-2 L2A scenes (`36RUU`) |
 | `data/role1_geospatial/terrain_elevation_slope_audit.json` | 5.6 KB | Copernicus DEM `8x8` & `6x6` grids (`100% <= 5.0°`) |
-| `data/role1_geospatial/osm_constraints_summary.json` | 0.5 KB | Road lengths, zone areas, Overpass substation check |
-| `docs/figures/fig1_al_dyar_esri_gba_3d.png` | 3,310.5 KB | Esri Z16 Al Dyar GBA + roads + 295.0 m BESS overlay |
+| `data/role1_geospatial/osm_constraints_summary.json` | 0.6 KB | Road lengths, zone areas, multi-mirror Overpass check |
+| `docs/figures/fig1_al_dyar_esri_gba_3d.png` | 4,422.4 KB | Full 128.4 ha Esri Z16 Al Dyar GBA + 303.0 m BESS |
 | `docs/figures/fig2_5th_settlement_esri_clutter_groundtruth.png` | 1,629.1 KB | Esri Z18 clutter proof (water tanks & stairwells) |
-| `docs/figures/fig3_gba_height_and_terrain_analytics.png` | 196.4 KB | Height density & DEM slope safety dual histogram |
-| `scripts/role1_extract_gba_3d.py` | 19.8 KB | `1.shp` clip + HTTP 206 `1.dbf` partial extractor |
-| `scripts/role1_verify_layers.py` | 19.0 KB | Overture, STAC Sentinel-2, Copernicus DEM & OSM |
+| `docs/figures/fig3_gba_height_and_terrain_analytics.png` | 187.3 KB | Height density & DEM slope safety dual histogram |
+| `scripts/role1_extract_gba_3d.py` | 20.0 KB | `1.shp` clip + HTTP 206 `1.dbf` partial extractor |
+| `scripts/role1_verify_layers.py` | 19.7 KB | Overture, STAC Sentinel-2, Copernicus DEM & OSM |
 | `scripts/role1_generate_figures.py` | 15.8 KB | Automated Esri mosaic tile stitcher & 300-DPI plots |
-| `scripts/build_pilot_geojson.py` | 24.1 KB | Compiles Role 1 layers -> `app/data/scenarios.json` |
+| `scripts/build_pilot_geojson.py` | 26.2 KB | Compiles Role 1 layers -> `app/data/scenarios.json` |
 
 ---
 
@@ -68,7 +68,7 @@ Upstream building layers store all **raw** clipped footprints so analysts can au
 
 * **Road Corridor Contract (`roads_utm36n.geojson`):** Each `LineString` carries `osm_id` (`int`), `site` (`"al_dyar"` or `"fifth_settlement"`), `highway` (`string` OSM class), and `length_m` (`float`, meters). Stage 2 BESS pads reject locations `> 25.0 m` from road vertices.
 * **Open Utility & Exclusion Zones (`open_parking_zones_utm36n.geojson`):** Each `Polygon` carries `osm_id`, `site`, `zone_type` (`"garden"`, `"parking"`, `"grass"`, or `"swimming_pool"`), and `area_m2`. Role 2 grants a priority bonus to road-adjacent garden/parking edges and excludes swimming pools and building footprints (`dist < radius_b + 6.0 m`).
-* **3D Web App Payload (`app/data/scenarios.json`, 1,951.0 KB):** Top-level keys are `metadata` (`location`, `pvout_kwh_kwp_yr`, `tmax_peak_c`, `crs_calc`, `heights_mode`, `dem_check`) and `scenarios` (ordered list of 5 objects: `1_house`, `3_houses`, `10_cluster`, `al_dyar_compound`, `district_heatmap`). Each building feature exposed to Deck.gl includes `id`, `gba_id`, `role` (`pooled_host`, `offtaker`, `shaded_excluded`, `context_neighbor`, `high_roi`, `medium_roi`, `shaded`), `height_m`, `height_var`, `area_m2`, `usable_m2`, `kwp_potential`, `shading_loss_pct`, `annual_kwh_potential`, `est_demand_kwh`, `solar_score`, and `height_source`.
+* **3D Web App Payload (`app/data/scenarios.json`, 1,954.3 KB):** Top-level keys are `metadata` (`location`, `pvout_kwh_kwp_yr`, `tmax_peak_c`, `crs_calc`, `heights_mode`, `dem_check`) and `scenarios` (ordered list of 5 objects: `1_house`, `3_houses`, `10_cluster`, `al_dyar_compound`, `district_heatmap`). Each building feature exposed to Deck.gl includes `id`, `gba_id`, `role` (`pooled_host`, `offtaker`, `shaded_excluded`, `context_neighbor`, `high_roi`, `medium_roi`, `shaded`), `height_m`, `height_var`, `area_m2`, `usable_m2`, `kwp_potential`, `shading_loss_pct`, `annual_kwh_potential`, `est_demand_kwh`, `solar_score`, and `height_source`.
 
 ---
 
@@ -79,8 +79,8 @@ To produce the high-impact native QGIS Desktop 3D extruded compound render requi
 1. **Configure Metric Project CRS (`EPSG:32636`):** Open a blank QGIS project. Click the bottom-right CRS button and set the project CRS to **`EPSG:32636` (WGS 84 / UTM zone 36N)**. Never leave the project in `EPSG:3857` when verifying roof areas or distances.
 
 2. **Add Basemap & Standardized Role 1 Layers:**
-    - Load **XYZ Tiles -> Esri World Imagery** (optional satellite ground context).
-    - Drag and drop `data/role1_geospatial/al_dyar_gba_3d_utm36n.geojson` (and optionally `roads_utm36n.geojson` + `open_parking_zones_utm36n.geojson`) directly into the Layers panel. For the 5th Settlement close-up, substitute `fifth_settlement_gba_3d_utm36n.geojson`.
+    - Load **XYZ Tiles -> Esri World Imagery** or **Google Maps Streets** (`https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}`, per the official GIW26 QGIS guide).
+    - Drag and drop `data/role1_geospatial/al_dyar_gba_3d_utm36n.geojson` (and optionally `roads_utm36n.geojson` + `open_parking_zones_utm36n.geojson`) directly into the Layers panel. All `*_utm36n.geojson` files embed explicit `urn:ogc:def:crs:EPSG::32636` metadata; for the 5th Settlement close-up, load `fifth_settlement_gba_3d_utm36n.geojson`.
 
 3. **Apply the Habitable Query Filter:** Right-click the GBA layer -> **Filter...** and enter:
 
@@ -124,7 +124,7 @@ python -m http.server 8080
 ```
 
 > [!NOTE]
-> <strong>Replication Cache Note:</strong> Because <code>1.shp</code> (347.1 MB) exceeds standard Git repository thresholds, <code>role1_extract_gba_3d.py</code> downloads or reads <code>1.shp</code> from a local scratch cache directory outside the repo and streams only 59.24 MB of coalesced byte spans from <code>1.dbf</code>. Downstream users reproducing Scenarios 4–5 only need Step 4, as all clipped Role 1 GeoJSONs are already committed inside <code>data/role1_geospatial/</code>.
+> <strong>Portable Cache Note:</strong> Because <code>1.shp</code> (347.1 MB) exceeds standard Git repository thresholds, <code>role1_extract_gba_3d.py</code> resolves <code>GBA_CACHE_DIR</code> (defaulting to a local <code>.gba_cache/</code> directory excluded via <code>.gitignore</code>) and streams only 59.24 MB of coalesced byte spans from <code>1.dbf</code>. Downstream users reproducing Scenarios 4–5 only need Step 4, as all clipped Role 1 GeoJSONs are already committed inside <code>data/role1_geospatial/</code>.
 
 ---
 
@@ -137,4 +137,4 @@ python -m http.server 8080
 * **Question 3 — Why filter out `612` Al Dyar polygons below `2.5 m` or `40 m²`, and apply an additional `60%` usable roof multiplier?**
   Sub-meter Esri Z18 aerial checks confirm that polygons `< 2.5 m` or `< 40 m²` represent security booths, gazebos, and canopies, while full-sized residential roofs still contain concrete stairwell bulkheads, water storage tanks, HVAC units, and parapets (`fig2`). Filtering artifacts (`9,361` habitable out of `12,779` raw in Pilot BBox) plus a **`0.60` net factor** (`10 m²/kWp`) avoids overpromising unbuildable roof space. Additionally, `al_dyar_compound` excludes footprints `> 900 m²` or `height_var > 2.0 m` so its **15 pooled hosts (`489.8 kWp`)** are clean, structurally sound single roofs.
 * **Question 4 — How do you prove the shared BESS pad sites are physically buildable?**
-  OSM corridor intersections enforce **`<= 25 m` road access** (`0.0 m` road setback in all scenarios), open-zone geometry excludes pools (`2,000.5 m²`), and **Copernicus DEM** finite-difference grids (`8x8` Al Dyar, `6x6` 5th Settlement) confirm **`100.0%` of terrain points lie at `<= 3.39°` slope** (well below the **`<= 5.0°` civil pad threshold**). Medium-voltage transformer tie-in coordinates remain explicitly flagged as requiring compound developer single-line CAD diagrams since Overpass returned `0` internal substation features.
+  OSM corridor intersections enforce **`<= 25 m` road access** (`0.0 m` road setback in all scenarios), open-zone geometry excludes pools (`2,000.5 m²`), and **Copernicus DEM** finite-difference grids (`8x8` across full `128.41 ha` Al Dyar, max `3.35°`; `6x6` 5th Settlement, max `3.39°`) confirm **`100.0%` of terrain points lie `<= 3.39°` slope** (well below the **`<= 5.0°` civil pad threshold**), with live pad elevations `283.0–303.0 m ASL`. Medium-voltage transformer tie-in coordinates remain flagged as requiring developer single-line CAD diagrams after live multi-mirror Overpass querying (`overpass.private.coffee`, HTTP 200) confirmed `0` internal substation features.
