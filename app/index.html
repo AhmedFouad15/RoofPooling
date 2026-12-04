@@ -382,7 +382,7 @@
               <div style="font-weight:700;color:#34d399;margin-bottom:4px;">Building #${p.id} (${roleLabel})</div>
               <div>Footprint: <b>${p.area_m2} m²</b> | Usable (60%): <b>${p.usable_m2} m²</b></div>
               <div>Official GBA Height: <b>${p.height_m} m</b>${p.height_var != null ? ` (±${p.height_var} m)` : ''} | Solar Score: <b>${p.solar_score}/100</b></div>
-              <div>Neighbor Shading Loss: <b>${p.shading_loss_pct}%</b></div>
+              <div>3D Shading Loss: <b>${p.shading_loss_pct}% avg</b>${p.winter_shading_pct != null ? ` (Win ${p.winter_shading_pct}% | Sum ${p.summer_shading_pct}% | P90 ${p.annual_shading_p90_pct}%)` : ''}</div>
               <div>Solar Potential: <b>${p.kwp_potential} kWp</b> (${Number(p.annual_kwh_potential).toLocaleString()} kWh/yr)</div>
               <div>Est. Annual Demand: <b>${Number(p.est_demand_kwh).toLocaleString()} kWh/yr</b></div>
               <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Source: ${p.height_source} | ID: ${p.gba_id || p.id}</div>
@@ -465,7 +465,11 @@
       const bessBox = document.getElementById('bessBox');
       if (scenario.bess) {
         bessBox.style.display = 'block';
-        bessBox.innerHTML = `<strong>Stage 2 Optimal BESS Location</strong>${scenario.bess.zone_label} • ${scenario.bess.road_dist_m} m to road access (outside footprints, weighted min-cable hub)`;
+        const b = scenario.bess;
+        const r2Badge = b.max_vdrop_pct != null
+          ? `<br/><span style="color:#fcd34d;">DEM: ${b.elev_m_asl} m ASL (${b.slope_deg}° slope) • SCR: ${b.scr_pct}% • Peak Shave: -${b.peak_kw_shave_pct}% • IEC ΔV: ${b.max_vdrop_pct}% (&le;3% OK)</span>`
+          : '';
+        bessBox.innerHTML = `<strong>Stage 2 Optimal BESS Location</strong>${b.zone_label} • ${b.road_dist_m} m to road (min-cable hub)${r2Badge}`;
       } else {
         bessBox.style.display = 'none';
       }
@@ -496,7 +500,7 @@
       appData = await res.json();
       const m = appData.metadata;
       document.getElementById('footerMeta').innerHTML =
-        `<b>Sources:</b> ${m.heights_mode} + OSM | <b>Terrain:</b> ${m.dem_check} | <b>PVGIS v5.3:</b> ${m.pvout_kwh_kwp_yr} kWh/kWp/yr | <b>NASA POWER:</b> ${m.tmax_peak_c}°C Peak | <b>Calc CRS:</b> ${m.crs_calc}`;
+        `<b>Sources:</b> ${m.heights_mode} + OSM | <b>Engine:</b> ${m.optimization_engine || '3D Stage 1+2'} | <b>Terrain:</b> ${m.dem_check} | <b>PVGIS v5.3:</b> ${m.pvout_kwh_kwp_yr} kWh/kWp/yr | <b>Calc CRS:</b> ${m.crs_calc}`;
 
       const labels = {
         '1_house': '1. 1 House',

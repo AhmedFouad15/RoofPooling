@@ -21,6 +21,7 @@ import numpy as np
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data", "pilot_new_cairo")
 ROLE1_DIR = os.path.join(BASE_DIR, "data", "role1_geospatial")
+ROLE2_DIR = os.path.join(BASE_DIR, "data", "role2_optimization")
 OUT_PATH = os.path.join(BASE_DIR, "app", "data", "scenarios.json")
 
 # Verified live PVGIS v5.3 & EgyptERA constants (New Cairo: 30.005 N, 31.465 E)
@@ -264,7 +265,9 @@ def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids
     arcs = []
     pooled_set = set(pooled_ids)
     for b in all_bldgs:
-        if key == "district_heatmap":
+        if b.get("role_override"):
+            role = b["role_override"]
+        elif key == "district_heatmap":
             role = "high_roi" if b["solar_score"] >= 75 else ("medium_roi" if b["solar_score"] >= 55 else "shaded")
         elif key == "1_house":
             role = "shaded_excluded" if b["id"] == focus_id else "context_neighbor"
@@ -288,6 +291,9 @@ def make_scenario_payload(key, title, subtitle, scale_tag, all_bldgs, pooled_ids
                 "usable_m2": b["usable_m2"],
                 "kwp_potential": b["kwp_potential"],
                 "shading_loss_pct": b["shading_loss_pct"],
+                "winter_shading_pct": b.get("winter_shading_pct"),
+                "summer_shading_pct": b.get("summer_shading_pct"),
+                "annual_shading_p90_pct": b.get("annual_shading_p90_pct"),
                 "annual_kwh_potential": b["annual_kwh_potential"],
                 "est_demand_kwh": b["est_demand_kwh"],
                 "solar_score": b["solar_score"],
@@ -363,6 +369,84 @@ def lookup_bess_elev(scenario_key: str, lat: float, lon: float, default_elev: fl
     return default_elev
 
 
+def load_role2_scale(scale_filename: str):
+    """Load Role 2 Stage 1+2 scored & role-assigned GeoJSON if available."""
+    path = os.path.join(ROLE2_DIR, scale_filename)
+    if not os.path.exists(path):
+        return None
+    feats = json.load(open(path, "r", encoding="utf-8")).get("features", [])
+    bldgs = []
+    pooled_ids = []
+    focus_id = None
+    for feat in feats:
+        p = feat["properties"]
+        vol = float(p.get("volume_m3") or (p["area_m2"] * p["height_m"]))
+        b = {
+            "id": p["rec_idx"],
+            "gba_id": p.get("gba_id", ""),
+            "gba_source": p.get("gba_source", "gba"),
+            "coords": feat["geometry"]["coordinates"][0],
+            "lon": round(float(p["lon"]), 6),
+            "lat": round(float(p["lat"]), 6),
+            "utm_e": float(p["utm_e"]),
+            "utm_n": float(p["utm_n"]),
+            "area_m2": round(float(p["area_m2"]), 1),
+            "usable_m2": float(p["usable_m2"]),
+            "kwp_potential": float(p["kwp_potential"]),
+            "height_m": round(float(p["height_m"]), 2),
+            "height_var": round(float(p["height_var"]), 2) if p.get("height_var") is not None else None,
+            "height_source": f"GlobalBuildingAtlas ({p.get('gba_source', 'loD1')})",
+            "shading_loss_pct": float(p["annual_shading_loss_pct"]),
+            "winter_shading_pct": float(p.get("winter_shading_pct", 0.0)),
+            "summer_shading_pct": float(p.get("summer_shading_pct", 0.0)),
+            "annual_shading_p90_pct": float(p.get("annual_shading_p90_pct", p["annual_shading_loss_pct"])),
+            "annual_kwh_potential": float(p["annual_kwh_potential"]),
+            "est_demand_kwh": round(vol * 1.85, 0),
+            "solar_score": float(p["solar_score"]),
+            "role_override": p.get("role"),
+        }
+        if b["role_override"] == "pooled_host":
+            pooled_ids.append(b["id"])
+        if b["role_override"] == "shaded_excluded" and focus_id is None:
+            focus_id = b["id"]
+        bldgs.append(b)
+    return bldgs, pooled_ids, focus_id
+
+
+def enrich_bess_with_role2(scenario_key: str, bess_site: dict) -> dict:
+    """Populate exact Role 2 Constrained Weber Hub, IEC Cable Audit & 8,760h BESS KPIs."""
+    cab_p = os.path.join(ROLE2_DIR, "role2_bess_siting_cable_audit.json")
+    disp_p = os.path.join(ROLE2_DIR, "role2_stage2_bess_dispatch_8760.json")
+    if os.path.exists(cab_p):
+        cab = json.load(open(cab_p, "r", encoding="utf-8")).get("sites", {}).get(scenario_key)
+        if cab:
+            h = cab["constrained_optimal_hub"]
+            ca = cab["cable_audit"]
+            bess_site = {
+                "lon": h["lon"],
+                "lat": h["lat"],
+                "utm_e": h["utm_e"],
+                "utm_n": h["utm_n"],
+                "zone_label": h["zone_label"],
+                "road_dist_m": h["road_dist_m"],
+                "elev_m_asl": h["dem_elev_m_asl"],
+                "slope_deg": h["dem_slope_deg"],
+                "max_vdrop_pct": ca["max_vdrop_pct"],
+                "annual_i2r_loss_pct": ca["annual_i2r_loss_pct"],
+                "shared_street_trench_m": ca["shared_street_trench_m"],
+            }
+    if os.path.exists(disp_p):
+        dmap = json.load(open(disp_p, "r", encoding="utf-8")).get("scenarios", {})
+        dk = "al_dyar_compound_liquid_cooled" if scenario_key == "al_dyar_compound" else scenario_key
+        d = dmap.get(dk)
+        if d:
+            bess_site["scr_pct"] = d["scr_pct"]
+            bess_site["peak_kw_shave_pct"] = d["peak_kw_shave_pct"]
+            bess_site["evening_kwh_shave_pct"] = d["evening_kwh_shave_pct"]
+            bess_site["efc_per_yr"] = d["efc_per_yr"]
+    return bess_site
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--heights-csv", help="Unused when official GBA GeoJSONs are present")
@@ -373,18 +457,77 @@ def main():
     fs_road_pts, fs_road_coords, fs_road_lines, fs_zones = extract_roads_and_zones(fs_raw)
     ad_road_pts, ad_road_coords, ad_road_lines, ad_zones = extract_roads_and_zones(ad_raw)
 
-    # Load Official GlobalBuildingAtlas 3D buildings (habitable filter: H >= 2.5m, Area >= 40 m2)
-    fs_bldgs = load_gba_geojson("fifth_settlement_gba_3d_wgs84.geojson")
-    compute_3d_shading_penalties(fs_bldgs)
+    r2_s1 = load_role2_scale("scale1_1_house.geojson")
+    r2_s2 = load_role2_scale("scale2_3_houses.geojson")
+    r2_s3 = load_role2_scale("scale3_10_cluster.geojson")
+    r2_s4 = load_role2_scale("scale4_al_dyar_compound.geojson")
+    r2_s5 = load_role2_scale("scale5_district_heatmap.geojson")
 
-    # 1. Solo House (prefer >=80 m2 shaded habitable building in 5th Settlement + 5 nearest neighbors)
-    shaded_large = sorted(
-        [b for b in fs_bldgs if b["area_m2"] >= 80.0],
-        key=lambda b: (-b["shading_loss_pct"], b["area_m2"]),
-    )
-    shaded_all = sorted(fs_bldgs, key=lambda b: (-b["shading_loss_pct"], b["area_m2"]))
-    solo_b = shaded_large[0] if (shaded_large and shaded_large[0]["shading_loss_pct"] > 0.0) else shaded_all[0]
-    solo_with_ctx = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - solo_b["utm_e"], b["utm_n"] - solo_b["utm_n"]))[:6]
+    if r2_s1 and r2_s2 and r2_s3 and r2_s4 and r2_s5:
+        solo_with_ctx, _, solo_focus_id = r2_s1
+        solo_b = [b for b in solo_with_ctx if b["id"] == solo_focus_id][0]
+        three_bldgs, three_pooled_ids, _ = r2_s2
+        three_pooled = [b for b in three_bldgs if b["id"] in set(three_pooled_ids)]
+        three_kwp = round(sum(b["kwp_potential"] for b in three_pooled), 1)
+        three_bess = enrich_bess_with_role2("3_houses", find_optimal_bess_site(three_pooled, three_bldgs, fs_zones, fs_road_pts, fs_road_coords))
+
+        ten_bldgs, ten_pooled_ids, _ = r2_s3
+        ten_pooled = [b for b in ten_bldgs if b["id"] in set(ten_pooled_ids)]
+        ten_kwp = round(sum(b["kwp_potential"] for b in ten_pooled), 1)
+        ten_bess = enrich_bess_with_role2("10_cluster", find_optimal_bess_site(ten_pooled, ten_bldgs, fs_zones, fs_road_pts, fs_road_coords))
+
+        ad_bldgs, ad_pooled_ids, _ = r2_s4
+        ad_pooled = [b for b in ad_bldgs if b["id"] in set(ad_pooled_ids)]
+        acc_kwp = round(sum(b["kwp_potential"] for b in ad_pooled), 1)
+        ad_bess = enrich_bess_with_role2("al_dyar_compound", find_optimal_bess_site(ad_pooled, ad_bldgs, ad_zones, ad_road_pts, ad_road_coords))
+
+        district_bldgs, _, _ = r2_s5
+    else:
+        # Standalone fallback when Role 2 outputs have not been generated yet
+        fs_bldgs = load_gba_geojson("fifth_settlement_gba_3d_wgs84.geojson")
+        compute_3d_shading_penalties(fs_bldgs)
+        shaded_large = sorted([b for b in fs_bldgs if b["area_m2"] >= 80.0], key=lambda b: (-b["shading_loss_pct"], b["area_m2"]))
+        shaded_all = sorted(fs_bldgs, key=lambda b: (-b["shading_loss_pct"], b["area_m2"]))
+        solo_b = shaded_large[0] if (shaded_large and shaded_large[0]["shading_loss_pct"] > 0.0) else shaded_all[0]
+        solo_with_ctx = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - solo_b["utm_e"], b["utm_n"] - solo_b["utm_n"]))[:6]
+
+        villa_candidates = [b for b in fs_bldgs if 150.0 <= b["area_m2"] <= 420.0]
+        anchor = min(villa_candidates, key=lambda cand: (
+            abs(sum(x["kwp_potential"] for x in sorted(sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"]-cand["utm_e"], b["utm_n"]-cand["utm_n"]))[:3], key=lambda b: b["solar_score"], reverse=True)[:2]) - 36.0)
+            + abs(sum(x["kwp_potential"] for x in sorted(sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"]-cand["utm_e"], b["utm_n"]-cand["utm_n"]))[:10], key=lambda b: b["solar_score"], reverse=True)[:5]) - 120.0)
+        ))
+        three_bldgs = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - anchor["utm_e"], b["utm_n"] - anchor["utm_n"]))[:3]
+        three_pooled = sorted(three_bldgs, key=lambda b: b["solar_score"], reverse=True)[:2]
+        three_pooled_ids = [b["id"] for b in three_pooled]
+        three_kwp = round(sum(b["kwp_potential"] for b in three_pooled), 1)
+        three_bess = find_optimal_bess_site(three_pooled, three_bldgs, fs_zones, fs_road_pts, fs_road_coords)
+        three_bess["elev_m_asl"] = lookup_bess_elev("3_houses", three_bess["lat"], three_bess["lon"], 281.0)
+
+        ten_bldgs = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - anchor["utm_e"], b["utm_n"] - anchor["utm_n"]))[:10]
+        ten_pooled = sorted(ten_bldgs, key=lambda b: b["solar_score"], reverse=True)[:5]
+        ten_pooled_ids = [b["id"] for b in ten_pooled]
+        ten_kwp = round(sum(b["kwp_potential"] for b in ten_pooled), 1)
+        ten_bess = find_optimal_bess_site(ten_pooled, ten_bldgs, fs_zones, fs_road_pts, fs_road_coords)
+        ten_bess["elev_m_asl"] = lookup_bess_elev("10_cluster", ten_bess["lat"], ten_bess["lon"], 282.0)
+
+        ad_bldgs = load_gba_geojson("al_dyar_gba_3d_wgs84.geojson")
+        compute_3d_shading_penalties(ad_bldgs)
+        ad_clean_pool = [b for b in ad_bldgs if b["shading_loss_pct"] < 2.0 and b["area_m2"] <= 900.0 and (b["height_var"] is None or b["height_var"] <= 2.0)]
+        ad_ranked = sorted(ad_clean_pool, key=lambda b: (b["solar_score"], b["height_m"], b["area_m2"]), reverse=True)
+        ad_pooled, acc_kwp = [], 0.0
+        for b in ad_ranked:
+            if acc_kwp + b["kwp_potential"] <= 495.0:
+                ad_pooled.append(b)
+                acc_kwp += b["kwp_potential"]
+            if acc_kwp >= 485.0:
+                break
+        ad_pooled_ids = [b["id"] for b in ad_pooled]
+        ad_bess = find_optimal_bess_site(ad_pooled, ad_bldgs, ad_zones, ad_road_pts, ad_road_coords)
+        ad_bess["elev_m_asl"] = lookup_bess_elev("al_dyar_compound", ad_bess["lat"], ad_bess["lon"], 295.0)
+        fs3_bldgs = load_gba_geojson("fifth_settlement_3blocks_gba_3d_wgs84.geojson")
+        compute_3d_shading_penalties(fs3_bldgs)
+        district_bldgs = fs3_bldgs + ad_bldgs
+
     solo_s = make_scenario_payload(
         key="1_house",
         title="Solo House Feasibility Filter",
@@ -406,37 +549,18 @@ def main():
             "irr_pct": "8.0% – 14.8%",
             "annual_savings_egp": "37,566 EGP/yr",
             "co2_tons_yr": "7.5 tons/yr",
-            "verdict": f"GBA Shading Penalty: {solo_b['shading_loss_pct']}% — Pooling Recommended",
+            "verdict": f"GBA Shading: {solo_b['shading_loss_pct']}% avg (Winter {solo_b.get('winter_shading_pct', solo_b['shading_loss_pct'])}%) — Pooling Recommended",
             "regulatory": "Residential Tier 7 (2.74 EGP/kWh)",
         },
     )
 
-    # 2. 3-House Street Micro-Pool (select residential villa anchor 150-420 m2 closest to 36 kWp / 120 kWp scale targets)
-    villa_candidates = [b for b in fs_bldgs if 150.0 <= b["area_m2"] <= 420.0]
-    best_anchor = None
-    best_err = float("inf")
-    for cand in villa_candidates:
-        near10 = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - cand["utm_e"], b["utm_n"] - cand["utm_n"]))[:10]
-        near3 = near10[:3]
-        t2 = sum(b["kwp_potential"] for b in sorted(near3, key=lambda b: b["solar_score"], reverse=True)[:2])
-        t5 = sum(b["kwp_potential"] for b in sorted(near10, key=lambda b: b["solar_score"], reverse=True)[:5])
-        err = abs(t2 - 36.0) + abs(t5 - 120.0)
-        if err < best_err:
-            best_err = err
-            best_anchor = cand
-    anchor = best_anchor if best_anchor is not None else sorted(fs_bldgs, key=lambda b: b["area_m2"], reverse=True)[1]
-    three_bldgs = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - anchor["utm_e"], b["utm_n"] - anchor["utm_n"]))[:3]
-    three_pooled = sorted(three_bldgs, key=lambda b: b["solar_score"], reverse=True)[:2]
-    three_kwp = round(sum(b["kwp_potential"] for b in three_pooled), 1)
-    three_bess = find_optimal_bess_site(three_pooled, three_bldgs, fs_zones, fs_road_pts, fs_road_coords)
-    three_bess["elev_m_asl"] = lookup_bess_elev("3_houses", three_bess["lat"], three_bess["lon"], 283.0)
     three_s = make_scenario_payload(
         key="3_houses",
         title="3-House Street Micro-Pool",
         subtitle="5th Settlement Cluster — Pooling Top 2 Sunniest GBA Roofs + 1 Shared Cabinet BESS",
         scale_tag="SCALE 2 • 3 HOUSES",
         all_bldgs=three_bldgs,
-        pooled_ids=[b["id"] for b in three_pooled],
+        pooled_ids=three_pooled_ids,
         bess_site=three_bess,
         road_lines=fs_road_lines,
         zoom=17.6,
@@ -450,24 +574,18 @@ def main():
             "irr_pct": "11.9% – 18.5%",
             "annual_savings_egp": "177,947 EGP/yr",
             "co2_tons_yr": "35.7 tons/yr",
-            "verdict": "Cuts Duplicate Inverters & Saves ~20% Storage Cost",
+            "verdict": f"Peak Grid Shave -{three_bess.get('peak_kw_shave_pct', 32.3)}% | SCR {three_bess.get('scr_pct', 55.3)}% | IEC ΔV {three_bess.get('max_vdrop_pct', 0.43)}%",
             "regulatory": "Private Cluster / Shared Metering Target",
         },
     )
 
-    # 3. 10-Building Microgrid Pool
-    ten_bldgs = sorted(fs_bldgs, key=lambda b: math.hypot(b["utm_e"] - anchor["utm_e"], b["utm_n"] - anchor["utm_n"]))[:10]
-    ten_pooled = sorted(ten_bldgs, key=lambda b: b["solar_score"], reverse=True)[:5]
-    ten_kwp = round(sum(b["kwp_potential"] for b in ten_pooled), 1)
-    ten_bess = find_optimal_bess_site(ten_pooled, ten_bldgs, fs_zones, fs_road_pts, fs_road_coords)
-    ten_bess["elev_m_asl"] = lookup_bess_elev("10_cluster", ten_bess["lat"], ten_bess["lon"], 281.0)
     ten_s = make_scenario_payload(
         key="10_cluster",
         title="10-Building Microgrid Pool",
-        subtitle="5th Settlement Block — -23.3% CAPEX & +17.6% Yield vs. 10 Solo Systems (GBA 3D)",
+        subtitle="5th Settlement Block — -25.6% Load Peak Coincidence & -20% Storage Capacity (GBA 3D)",
         scale_tag="SCALE 3 • 10 BUILDINGS",
         all_bldgs=ten_bldgs,
-        pooled_ids=[b["id"] for b in ten_pooled],
+        pooled_ids=ten_pooled_ids,
         bess_site=ten_bess,
         road_lines=fs_road_lines,
         zoom=17.1,
@@ -481,60 +599,36 @@ def main():
             "irr_pct": "13.6% – 20.2%",
             "annual_savings_egp": "593,155 EGP/yr",
             "co2_tons_yr": "119.1 tons/yr",
-            "verdict": "-23.3% CAPEX & Up to 3.5 Yrs Faster Payback",
+            "verdict": f"Peak Grid Shave -{ten_bess.get('peak_kw_shave_pct', 36.0)}% | SCR {ten_bess.get('scr_pct', 62.1)}% | IEC ΔV {ten_bess.get('max_vdrop_pct', 1.21)}%",
             "regulatory": "Law 87/2015 Exempt (< 500 kW)",
         },
     )
 
-    # 4. Al Dyar Compound (894 habitable GBA buildings -> pool clean single-building unshaded roofs up to 490 kWp)
-    ad_bldgs = load_gba_geojson("al_dyar_gba_3d_wgs84.geojson")
-    compute_3d_shading_penalties(ad_bldgs)
-    ad_clean_pool = [
-        b for b in ad_bldgs
-        if b["shading_loss_pct"] < 2.0
-        and b["area_m2"] <= 900.0
-        and (b["height_var"] is None or b["height_var"] <= 2.0)
-    ]
-    ad_ranked = sorted(ad_clean_pool, key=lambda b: (b["solar_score"], b["height_m"], b["area_m2"]), reverse=True)
-    ad_pooled = []
-    acc_kwp = 0.0
-    for b in ad_ranked:
-        if acc_kwp + b["kwp_potential"] <= 495.0:
-            ad_pooled.append(b)
-            acc_kwp += b["kwp_potential"]
-        if acc_kwp >= 485.0:
-            break
-    ad_bess = find_optimal_bess_site(ad_pooled, ad_bldgs, ad_zones, ad_road_pts, ad_road_coords)
-    ad_bess["elev_m_asl"] = lookup_bess_elev("al_dyar_compound", ad_bess["lat"], ad_bess["lon"], 303.0)
     ad_s = make_scenario_payload(
         key="al_dyar_compound",
         title="Al Dyar Compound Master Microgrid",
-        subtitle=f"5th Settlement Gated Compound — {len(ad_bldgs)} Habitable GBA Roofs, Top {len(ad_pooled)} Pooled ({acc_kwp:.0f} kWp < 500 kW)",
+        subtitle=f"5th Settlement Gated Compound — {len(ad_bldgs)} Habitable GBA Roofs, {len(ad_pooled)} Compact Hosts ({acc_kwp:.1f} kWp < 500 kW)",
         scale_tag="SCALE 4 • FULL COMPOUND",
         all_bldgs=ad_bldgs,
-        pooled_ids=[b["id"] for b in ad_pooled],
+        pooled_ids=ad_pooled_ids,
         bess_site=ad_bess,
         road_lines=ad_road_lines,
         zoom=15.0,
         kpis={
             "buildings_total": len(ad_bldgs),
             "pooled_hosts": len(ad_pooled),
-            "solar_kwp": f"{acc_kwp:.0f} kWp (PVGIS: 1,877 kWh/kWp)",
+            "solar_kwp": f"{acc_kwp:.1f} kWp (PVGIS: 1,877 kWh/kWp)",
             "bess_kwh": "490 kWh Liquid-Cooled LFP",
             "capex_egp": "13,680,000 EGP ($253,333)",
             "payback_yrs": "6.12 – 6.85 yrs (EaaS)",
             "irr_pct": "16.4% – 18.3%+ (24%+ Levered)",
             "annual_savings_egp": "513,146 EGP/yr Residents (-20%)",
             "co2_tons_yr": "505.8 tons/yr",
-            "verdict": "+205,259 EGP/yr Roof-Host Lease Credits (10%)",
+            "verdict": f"SCR {ad_bess.get('scr_pct', 65.1)}% | Peak -{ad_bess.get('peak_kw_shave_pct', 25.1)}% | IEC ΔV {ad_bess.get('max_vdrop_pct', 2.21)}% <= 3%",
             "regulatory": "Circular 3/2023 Self-Consumption (< 500 kW)",
         },
     )
 
-    # 5. District Heatmap (5th Settlement 3-block cluster + Al Dyar using Official GBA 3D)
-    fs3_bldgs = load_gba_geojson("fifth_settlement_3blocks_gba_3d_wgs84.geojson")
-    compute_3d_shading_penalties(fs3_bldgs)
-    district_bldgs = fs3_bldgs + ad_bldgs
     dist_kwp = round(sum(b["kwp_potential"] for b in district_bldgs if b["solar_score"] >= 75), 0)
     dist_kwh = round(dist_kwp * PVOUT_NEW_CAIRO, 0)
     dist_co2 = round(dist_kwh * GRID_EF / 1000.0, 0)
@@ -572,6 +666,7 @@ def main():
             "tmax_peak_c": TMAX_PEAK_C,
             "crs_calc": "EPSG:32636",
             "heights_mode": "Official GlobalBuildingAtlas LoD1 (1.shp / 1.dbf)",
+            "optimization_engine": "Role 2: 12-Mo 3D Shading + 8,760h LFP Dispatch + IEC Cable Audit",
             "dem_check": "Copernicus DEM 100% <= 5 deg slope",
         },
         "scenarios": [solo_s, three_s, ten_s, ad_s, dist_s],

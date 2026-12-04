@@ -1,0 +1,963 @@
+{
+  "iec_standard": "IEC 60364-5-52 Low Voltage <= 3.0% Voltage Drop (3-phase 400V XLPE Al @ 60C)",
+  "routing_factor": 1.28,
+  "shared_trench_co_route_factor": 0.45,
+  "sites": {
+    "3_houses": {
+      "scenario": "3_houses",
+      "unconstrained_centroid": {
+        "utm_e": 349094.56,
+        "utm_n": 3320840.02,
+        "violates_building_exclusion": true,
+        "violates_pool_exclusion": false,
+        "dist_to_road_m": 24.4
+      },
+      "constrained_optimal_hub": {
+        "lat": 30.009235,
+        "lon": 31.435571,
+        "utm_e": 349118.96,
+        "utm_n": 3320839.02,
+        "zone_label": "Roadside Utility / Setback Pad",
+        "road_dist_m": 0.0,
+        "dem_elev_m_asl": 281.0,
+        "dem_slope_deg": 1.17,
+        "slope_pass_le_5deg": true
+      },
+      "cable_audit": {
+        "total_feeders": 2,
+        "total_conductor_m": 66.8,
+        "shared_street_trench_m": 66.8,
+        "max_vdrop_pct": 0.43,
+        "all_feeders_iec_compliant": true,
+        "annual_i2r_loss_kwh": 203.2,
+        "annual_i2r_loss_pct": 0.27,
+        "conductor_cost_egp": 23380.0,
+        "civil_trench_cost_egp": 16700.0,
+        "total_cable_trench_capex_egp": 40080.0,
+        "feeders": [
+          {
+            "host_id": 1560796,
+            "gba_id": "8G2H2C5P+M487",
+            "host_utm": [
+              349094.85,
+              3320830.63
+            ],
+            "kwp": 20.0,
+            "euclidean_m": 25.5,
+            "conductor_len_m": 32.7,
+            "i_peak_amp": 30.4,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.39,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 95.5,
+            "conductor_capex_egp": 11445.0
+          },
+          {
+            "host_id": 1560279,
+            "gba_id": "8G2H2C5P+P4PC",
+            "host_utm": [
+              349094.29,
+              3320849.04
+            ],
+            "kwp": 20.8,
+            "euclidean_m": 26.6,
+            "conductor_len_m": 34.1,
+            "i_peak_amp": 31.6,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.43,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 107.7,
+            "conductor_capex_egp": 11935.0
+          }
+        ]
+      }
+    },
+    "10_cluster": {
+      "scenario": "10_cluster",
+      "unconstrained_centroid": {
+        "utm_e": 349067.65,
+        "utm_n": 3320826.16,
+        "violates_building_exclusion": true,
+        "violates_pool_exclusion": false,
+        "dist_to_road_m": 27.0
+      },
+      "constrained_optimal_hub": {
+        "lat": 30.009094,
+        "lon": 31.434761,
+        "utm_e": 349040.68,
+        "utm_n": 3320824.45,
+        "zone_label": "Roadside Utility / Setback Pad",
+        "road_dist_m": 0.0,
+        "dem_elev_m_asl": 282.0,
+        "dem_slope_deg": 0.84,
+        "slope_pass_le_5deg": true
+      },
+      "cable_audit": {
+        "total_feeders": 5,
+        "total_conductor_m": 245.6,
+        "shared_street_trench_m": 110.5,
+        "max_vdrop_pct": 1.21,
+        "all_feeders_iec_compliant": true,
+        "annual_i2r_loss_kwh": 1058.2,
+        "annual_i2r_loss_pct": 0.47,
+        "conductor_cost_egp": 85960.0,
+        "civil_trench_cost_egp": 27625.0,
+        "total_cable_trench_capex_egp": 113585.0,
+        "feeders": [
+          {
+            "host_id": 1572042,
+            "gba_id": "8G2H2C5M+HX9G",
+            "host_utm": [
+              349058.93,
+              3320805.5
+            ],
+            "kwp": 29.4,
+            "euclidean_m": 26.3,
+            "conductor_len_m": 33.7,
+            "i_peak_amp": 44.7,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.59,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 212.7,
+            "conductor_capex_egp": 11795.0
+          },
+          {
+            "host_id": 1598546,
+            "gba_id": "8G2H2C5P+G47F",
+            "host_utm": [
+              349088.47,
+              3320792.17
+            ],
+            "kwp": 27.4,
+            "euclidean_m": 57.7,
+            "conductor_len_m": 73.8,
+            "i_peak_amp": 41.6,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.21,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 404.6,
+            "conductor_capex_egp": 25830.0
+          },
+          {
+            "host_id": 1602393,
+            "gba_id": "8G2H2C5M+PXQ7",
+            "host_utm": [
+              349062.39,
+              3320850.44
+            ],
+            "kwp": 22.4,
+            "euclidean_m": 33.9,
+            "conductor_len_m": 43.3,
+            "i_peak_amp": 34.0,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.58,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 155.5,
+            "conductor_capex_egp": 15155.0
+          },
+          {
+            "host_id": 1577019,
+            "gba_id": "8G2H2C5M+MX5P",
+            "host_utm": [
+              349062.29,
+              3320829.63
+            ],
+            "kwp": 19.6,
+            "euclidean_m": 22.2,
+            "conductor_len_m": 28.4,
+            "i_peak_amp": 29.8,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.33,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 79.7,
+            "conductor_capex_egp": 9940.0
+          },
+          {
+            "host_id": 1559392,
+            "gba_id": "8G2H2C5M+RX5P",
+            "host_utm": [
+              349063.24,
+              3320871.13
+            ],
+            "kwp": 20.6,
+            "euclidean_m": 51.8,
+            "conductor_len_m": 66.4,
+            "i_peak_amp": 31.3,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.82,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 205.8,
+            "conductor_capex_egp": 23240.0
+          }
+        ]
+      }
+    },
+    "al_dyar_naive_scattered_baseline": {
+      "scenario": "al_dyar_naive_scattered_baseline",
+      "unconstrained_centroid": {
+        "utm_e": 352580.11,
+        "utm_n": 3321293.04,
+        "violates_building_exclusion": false,
+        "violates_pool_exclusion": false,
+        "dist_to_road_m": 13.1
+      },
+      "constrained_optimal_hub": {
+        "lat": 30.01542,
+        "lon": 31.469653,
+        "utm_e": 352415.56,
+        "utm_n": 3321480.15,
+        "zone_label": "Roadside Utility / Setback Pad",
+        "road_dist_m": 0.0,
+        "dem_elev_m_asl": 301.0,
+        "dem_slope_deg": 1.24,
+        "slope_pass_le_5deg": true
+      },
+      "cable_audit": {
+        "total_feeders": 15,
+        "total_conductor_m": 10019.3,
+        "shared_street_trench_m": 4508.7,
+        "max_vdrop_pct": 4.13,
+        "all_feeders_iec_compliant": false,
+        "annual_i2r_loss_kwh": 16034.8,
+        "annual_i2r_loss_pct": 1.75,
+        "conductor_cost_egp": 11360798.0,
+        "civil_trench_cost_egp": 1127175.0,
+        "total_cable_trench_capex_egp": 12487973.0,
+        "feeders": [
+          {
+            "host_id": 1547093,
+            "gba_id": "8G2H2F7C+Q7P4",
+            "host_utm": [
+              352514.15,
+              3321370.42
+            ],
+            "kwp": 39.0,
+            "euclidean_m": 147.5,
+            "conductor_len_m": 188.8,
+            "i_peak_amp": 59.3,
+            "cable_spec": "XLPE Al 4x70mm2",
+            "vdrop_pct": 2.27,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 1048.5,
+            "conductor_capex_egp": 94400.0
+          },
+          {
+            "host_id": 1612047,
+            "gba_id": "8G2H2F5C+G8QV",
+            "host_utm": [
+              352522.0,
+              3320749.98
+            ],
+            "kwp": 28.9,
+            "euclidean_m": 737.9,
+            "conductor_len_m": 944.5,
+            "i_peak_amp": 43.9,
+            "cable_spec": "XLPE Al 4x240mm2",
+            "vdrop_pct": 2.77,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 840.1,
+            "conductor_capex_egp": 1227850.0
+          },
+          {
+            "host_id": 1611532,
+            "gba_id": "8G2H2F7C+P3CV",
+            "host_utm": [
+              352460.68,
+              3321355.4
+            ],
+            "kwp": 25.9,
+            "euclidean_m": 132.7,
+            "conductor_len_m": 169.8,
+            "i_peak_amp": 39.4,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 2.64,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 831.8,
+            "conductor_capex_egp": 59430.0
+          },
+          {
+            "host_id": 1566141,
+            "gba_id": "8G2H2F9F+VGFH",
+            "host_utm": [
+              352816.95,
+              3321949.91
+            ],
+            "kwp": 41.4,
+            "euclidean_m": 617.9,
+            "conductor_len_m": 790.9,
+            "i_peak_amp": 62.9,
+            "cable_spec": "XLPE Al 4x240mm2",
+            "vdrop_pct": 3.33,
+            "iec_pass_le_3pct": false,
+            "annual_i2r_loss_kwh": 1443.6,
+            "conductor_capex_egp": 1028170.0
+          },
+          {
+            "host_id": 1591678,
+            "gba_id": "8G2H2F5C+JGGM",
+            "host_utm": [
+              352566.11,
+              3320778.88
+            ],
+            "kwp": 29.2,
+            "euclidean_m": 717.2,
+            "conductor_len_m": 918.1,
+            "i_peak_amp": 44.4,
+            "cable_spec": "XLPE Al 4x240mm2",
+            "vdrop_pct": 2.72,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 833.6,
+            "conductor_capex_egp": 1193530.0
+          },
+          {
+            "host_id": 1541255,
+            "gba_id": "8G2H2F5C+G3QV",
+            "host_utm": [
+              352464.88,
+              3320749.32
+            ],
+            "kwp": 36.1,
+            "euclidean_m": 732.5,
+            "conductor_len_m": 937.6,
+            "i_peak_amp": 54.8,
+            "cable_spec": "XLPE Al 4x240mm2",
+            "vdrop_pct": 3.44,
+            "iec_pass_le_3pct": false,
+            "annual_i2r_loss_kwh": 1301.2,
+            "conductor_capex_egp": 1218880.0
+          },
+          {
+            "host_id": 1571216,
+            "gba_id": "8G2H2F59+CV88",
+            "host_utm": [
+              352406.45,
+              3320718.99
+            ],
+            "kwp": 29.6,
+            "euclidean_m": 761.2,
+            "conductor_len_m": 974.4,
+            "i_peak_amp": 45.0,
+            "cable_spec": "XLPE Al 4x240mm2",
+            "vdrop_pct": 2.93,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 909.1,
+            "conductor_capex_egp": 1266720.0
+          },
+          {
+            "host_id": 1602703,
+            "gba_id": "8G2H2F9F+RJPH",
+            "host_utm": [
+              352849.61,
+              3321934.68
+            ],
+            "kwp": 50.5,
+            "euclidean_m": 628.5,
+            "conductor_len_m": 804.5,
+            "i_peak_amp": 76.7,
+            "cable_spec": "XLPE Al 4x240mm2",
+            "vdrop_pct": 4.13,
+            "iec_pass_le_3pct": false,
+            "annual_i2r_loss_kwh": 2184.9,
+            "conductor_capex_egp": 1045850.0
+          },
+          {
+            "host_id": 1549581,
+            "gba_id": "8G2H2F59+GHFV",
+            "host_utm": [
+              352334.08,
+              3320750.35
+            ],
+            "kwp": 29.4,
+            "euclidean_m": 734.3,
+            "conductor_len_m": 939.9,
+            "i_peak_amp": 44.7,
+            "cable_spec": "XLPE Al 4x240mm2",
+            "vdrop_pct": 2.81,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 865.1,
+            "conductor_capex_egp": 1221870.0
+          },
+          {
+            "host_id": 1601701,
+            "gba_id": "8G2H2F8F+XF3H",
+            "host_utm": [
+              352806.41,
+              3321694.53
+            ],
+            "kwp": 24.2,
+            "euclidean_m": 445.8,
+            "conductor_len_m": 570.6,
+            "i_peak_amp": 36.8,
+            "cable_spec": "XLPE Al 4x120mm2",
+            "vdrop_pct": 2.58,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 711.7,
+            "conductor_capex_egp": 416538.0
+          },
+          {
+            "host_id": 1544656,
+            "gba_id": "8G2H2F7C+G4GP",
+            "host_utm": [
+              352473.36,
+              3321298.79
+            ],
+            "kwp": 52.3,
+            "euclidean_m": 190.3,
+            "conductor_len_m": 243.6,
+            "i_peak_amp": 79.5,
+            "cable_spec": "XLPE Al 4x95mm2",
+            "vdrop_pct": 2.95,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 1792.6,
+            "conductor_capex_egp": 148596.0
+          },
+          {
+            "host_id": 1588405,
+            "gba_id": "8G2H2F5C+778G",
+            "host_utm": [
+              352509.36,
+              3320675.76
+            ],
+            "kwp": 36.2,
+            "euclidean_m": 809.8,
+            "conductor_len_m": 1036.6,
+            "i_peak_amp": 55.0,
+            "cable_spec": "XLPE Al 4x240mm2",
+            "vdrop_pct": 3.81,
+            "iec_pass_le_3pct": false,
+            "annual_i2r_loss_kwh": 1446.6,
+            "conductor_capex_egp": 1347580.0
+          },
+          {
+            "host_id": 1591367,
+            "gba_id": "8G2H2F9C+C42M",
+            "host_utm": [
+              352480.87,
+              3321823.56
+            ],
+            "kwp": 22.6,
+            "euclidean_m": 349.6,
+            "conductor_len_m": 447.4,
+            "i_peak_amp": 34.3,
+            "cable_spec": "XLPE Al 4x95mm2",
+            "vdrop_pct": 2.34,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 614.8,
+            "conductor_capex_egp": 272914.0
+          },
+          {
+            "host_id": 1550655,
+            "gba_id": "8G2H2F9F+WJCJ",
+            "host_utm": [
+              352841.94,
+              3321961.59
+            ],
+            "kwp": 21.3,
+            "euclidean_m": 643.1,
+            "conductor_len_m": 823.2,
+            "i_peak_amp": 32.4,
+            "cable_spec": "XLPE Al 4x150mm2",
+            "vdrop_pct": 2.68,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 628.2,
+            "conductor_capex_egp": 724416.0
+          },
+          {
+            "host_id": 1573645,
+            "gba_id": "8G2H2F8C+8HP8",
+            "host_utm": [
+              352589.34,
+              3321523.99
+            ],
+            "kwp": 22.3,
+            "euclidean_m": 179.2,
+            "conductor_len_m": 229.4,
+            "i_peak_amp": 33.9,
+            "cable_spec": "XLPE Al 4x50mm2",
+            "vdrop_pct": 2.18,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 583.1,
+            "conductor_capex_egp": 94054.0
+          }
+        ]
+      }
+    },
+    "al_dyar_compound": {
+      "scenario": "al_dyar_compound",
+      "unconstrained_centroid": {
+        "utm_e": 352627.46,
+        "utm_n": 3321915.14,
+        "violates_building_exclusion": true,
+        "violates_pool_exclusion": false,
+        "dist_to_road_m": 30.9
+      },
+      "constrained_optimal_hub": {
+        "lat": 30.019479,
+        "lon": 31.471495,
+        "utm_e": 352599.23,
+        "utm_n": 3321927.62,
+        "zone_label": "Roadside Utility / Setback Pad",
+        "road_dist_m": 0.0,
+        "dem_elev_m_asl": 295.0,
+        "dem_slope_deg": 1.69,
+        "slope_pass_le_5deg": true
+      },
+      "cable_audit": {
+        "total_feeders": 26,
+        "total_conductor_m": 2808.2,
+        "shared_street_trench_m": 1263.7,
+        "max_vdrop_pct": 2.21,
+        "all_feeders_iec_compliant": true,
+        "annual_i2r_loss_kwh": 7614.9,
+        "annual_i2r_loss_pct": 0.82,
+        "conductor_cost_egp": 982870.0,
+        "civil_trench_cost_egp": 315925.0,
+        "total_cable_trench_capex_egp": 1298795.0,
+        "feeders": [
+          {
+            "host_id": 1550915,
+            "gba_id": "8G2H2F9C+PPX8",
+            "host_utm": [
+              352632.26,
+              3321915.33
+            ],
+            "kwp": 17.0,
+            "euclidean_m": 35.2,
+            "conductor_len_m": 45.1,
+            "i_peak_amp": 25.8,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.46,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 95.2,
+            "conductor_capex_egp": 15785.0
+          },
+          {
+            "host_id": 1604087,
+            "gba_id": "8G2H2F9C+MMGR",
+            "host_utm": [
+              352617.74,
+              3321898.45
+            ],
+            "kwp": 16.7,
+            "euclidean_m": 34.5,
+            "conductor_len_m": 44.2,
+            "i_peak_amp": 25.4,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.44,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 90.0,
+            "conductor_capex_egp": 15470.0
+          },
+          {
+            "host_id": 1543417,
+            "gba_id": "8G2H2F9C+RR38",
+            "host_utm": [
+              352650.6,
+              3321932.65
+            ],
+            "kwp": 15.7,
+            "euclidean_m": 51.6,
+            "conductor_len_m": 66.1,
+            "i_peak_amp": 23.9,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.62,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 119.0,
+            "conductor_capex_egp": 23135.0
+          },
+          {
+            "host_id": 1592827,
+            "gba_id": "8G2H2F9C+MR85",
+            "host_utm": [
+              352656.48,
+              3321890.39
+            ],
+            "kwp": 21.2,
+            "euclidean_m": 68.3,
+            "conductor_len_m": 87.4,
+            "i_peak_amp": 32.2,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.11,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 286.8,
+            "conductor_capex_egp": 30590.0
+          },
+          {
+            "host_id": 1564004,
+            "gba_id": "8G2H2F9C+PW7R",
+            "host_utm": [
+              352675.5,
+              3321906.24
+            ],
+            "kwp": 20.4,
+            "euclidean_m": 79.2,
+            "conductor_len_m": 101.4,
+            "i_peak_amp": 31.0,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.24,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 308.1,
+            "conductor_capex_egp": 35490.0
+          },
+          {
+            "host_id": 1572559,
+            "gba_id": "8G2H2F9C+VVG3",
+            "host_utm": [
+              352666.16,
+              3321945.44
+            ],
+            "kwp": 20.0,
+            "euclidean_m": 69.3,
+            "conductor_len_m": 88.7,
+            "i_peak_amp": 30.4,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.07,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 259.1,
+            "conductor_capex_egp": 31045.0
+          },
+          {
+            "host_id": 1591242,
+            "gba_id": "8G2H2F9C+HQV4",
+            "host_utm": [
+              352640.68,
+              3321869.99
+            ],
+            "kwp": 18.3,
+            "euclidean_m": 71.0,
+            "conductor_len_m": 90.9,
+            "i_peak_amp": 27.8,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.0,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 222.3,
+            "conductor_capex_egp": 31815.0
+          },
+          {
+            "host_id": 1564122,
+            "gba_id": "8G2H2F9C+VJWH",
+            "host_utm": [
+              352608.44,
+              3321956.24
+            ],
+            "kwp": 17.2,
+            "euclidean_m": 30.1,
+            "conductor_len_m": 38.5,
+            "i_peak_amp": 26.1,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.4,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 83.2,
+            "conductor_capex_egp": 13475.0
+          },
+          {
+            "host_id": 1557799,
+            "gba_id": "8G2H2F9C+JJ6R",
+            "host_utm": [
+              352596.9,
+              3321879.97
+            ],
+            "kwp": 17.5,
+            "euclidean_m": 47.7,
+            "conductor_len_m": 61.1,
+            "i_peak_amp": 26.6,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.64,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 136.6,
+            "conductor_capex_egp": 21385.0
+          },
+          {
+            "host_id": 1588931,
+            "gba_id": "8G2H2F9C+GPJ3",
+            "host_utm": [
+              352623.89,
+              3321855.03
+            ],
+            "kwp": 19.5,
+            "euclidean_m": 76.7,
+            "conductor_len_m": 98.1,
+            "i_peak_amp": 29.6,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.15,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 272.4,
+            "conductor_capex_egp": 34335.0
+          },
+          {
+            "host_id": 1544937,
+            "gba_id": "8G2H2F9C+QXQ6",
+            "host_utm": [
+              352693.87,
+              3321919.72
+            ],
+            "kwp": 18.7,
+            "euclidean_m": 95.0,
+            "conductor_len_m": 121.6,
+            "i_peak_amp": 28.4,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.37,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 310.5,
+            "conductor_capex_egp": 42560.0
+          },
+          {
+            "host_id": 1603184,
+            "gba_id": "8G2H2F9C+XPPX",
+            "host_utm": [
+              352632.87,
+              3321982.06
+            ],
+            "kwp": 21.0,
+            "euclidean_m": 64.0,
+            "conductor_len_m": 81.9,
+            "i_peak_amp": 31.9,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.03,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 263.7,
+            "conductor_capex_egp": 28665.0
+          },
+          {
+            "host_id": 1608569,
+            "gba_id": "8G2H2F9C+XH3M",
+            "host_utm": [
+              352589.97,
+              3321973.79
+            ],
+            "kwp": 17.4,
+            "euclidean_m": 47.1,
+            "conductor_len_m": 60.3,
+            "i_peak_amp": 26.4,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.63,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 133.3,
+            "conductor_capex_egp": 21105.0
+          },
+          {
+            "host_id": 1604473,
+            "gba_id": "8G2H2F9C+HG4J",
+            "host_utm": [
+              352578.92,
+              3321862.94
+            ],
+            "kwp": 17.8,
+            "euclidean_m": 67.8,
+            "conductor_len_m": 86.8,
+            "i_peak_amp": 27.0,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 0.93,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 200.8,
+            "conductor_capex_egp": 30380.0
+          },
+          {
+            "host_id": 1578530,
+            "gba_id": "8G2H2F9C+FJ7Q",
+            "host_utm": [
+              352604.54,
+              3321837.66
+            ],
+            "kwp": 20.9,
+            "euclidean_m": 90.1,
+            "conductor_len_m": 115.3,
+            "i_peak_amp": 31.8,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.45,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 367.8,
+            "conductor_capex_egp": 40355.0
+          },
+          {
+            "host_id": 1547039,
+            "gba_id": "8G2H2FCC+3M36",
+            "host_utm": [
+              352616.02,
+              3321999.69
+            ],
+            "kwp": 20.5,
+            "euclidean_m": 74.0,
+            "conductor_len_m": 94.7,
+            "i_peak_amp": 31.1,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.17,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 290.6,
+            "conductor_capex_egp": 33145.0
+          },
+          {
+            "host_id": 1573551,
+            "gba_id": "8G2H2F9C+CW7W",
+            "host_utm": [
+              352675.39,
+              3321823.07
+            ],
+            "kwp": 18.3,
+            "euclidean_m": 129.3,
+            "conductor_len_m": 165.6,
+            "i_peak_amp": 27.8,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.82,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 405.0,
+            "conductor_capex_egp": 57960.0
+          },
+          {
+            "host_id": 1562741,
+            "gba_id": "8G2H2F9F+J44Q",
+            "host_utm": [
+              352728.48,
+              3321874.48
+            ],
+            "kwp": 18.0,
+            "euclidean_m": 139.7,
+            "conductor_len_m": 178.9,
+            "i_peak_amp": 27.3,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.93,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 423.3,
+            "conductor_capex_egp": 62615.0
+          },
+          {
+            "host_id": 1566739,
+            "gba_id": "8G2H2FCC+4H5M",
+            "host_utm": [
+              352599.82,
+              3322017.31
+            ],
+            "kwp": 17.8,
+            "euclidean_m": 89.7,
+            "conductor_len_m": 114.8,
+            "i_peak_amp": 27.0,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.23,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 265.6,
+            "conductor_capex_egp": 40180.0
+          },
+          {
+            "host_id": 1573109,
+            "gba_id": "8G2H2F9C+G9JP",
+            "host_utm": [
+              352539.52,
+              3321859.55
+            ],
+            "kwp": 21.4,
+            "euclidean_m": 90.5,
+            "conductor_len_m": 115.9,
+            "i_peak_amp": 32.5,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.49,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 387.6,
+            "conductor_capex_egp": 40565.0
+          },
+          {
+            "host_id": 1553644,
+            "gba_id": "8G2H2F9C+9R5H",
+            "host_utm": [
+              352655.84,
+              3321806.23
+            ],
+            "kwp": 16.7,
+            "euclidean_m": 133.9,
+            "conductor_len_m": 171.4,
+            "i_peak_amp": 25.4,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.72,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 349.1,
+            "conductor_capex_egp": 59990.0
+          },
+          {
+            "host_id": 1586397,
+            "gba_id": "8G2H2F9C+CG36",
+            "host_utm": [
+              352573.63,
+              3321818.88
+            ],
+            "kwp": 20.2,
+            "euclidean_m": 111.7,
+            "conductor_len_m": 143.0,
+            "i_peak_amp": 30.7,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.73,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 424.0,
+            "conductor_capex_egp": 50050.0
+          },
+          {
+            "host_id": 1553918,
+            "gba_id": "8G2H2FCF+33GJ",
+            "host_utm": [
+              352715.49,
+              3322004.84
+            ],
+            "kwp": 20.6,
+            "euclidean_m": 139.6,
+            "conductor_len_m": 178.6,
+            "i_peak_amp": 31.3,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 2.21,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 553.4,
+            "conductor_capex_egp": 62510.0
+          },
+          {
+            "host_id": 1547896,
+            "gba_id": "8G2H2FCC+5GF4",
+            "host_utm": [
+              352582.84,
+              3322037.13
+            ],
+            "kwp": 18.9,
+            "euclidean_m": 110.7,
+            "conductor_len_m": 141.7,
+            "i_peak_amp": 28.7,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.61,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 369.6,
+            "conductor_capex_egp": 49595.0
+          },
+          {
+            "host_id": 1551155,
+            "gba_id": "8G2H2F9C+G7CW",
+            "host_utm": [
+              352513.35,
+              3321857.33
+            ],
+            "kwp": 20.4,
+            "euclidean_m": 111.0,
+            "conductor_len_m": 142.1,
+            "i_peak_amp": 31.0,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 1.74,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 431.8,
+            "conductor_capex_egp": 49735.0
+          },
+          {
+            "host_id": 1560814,
+            "gba_id": "8G2H2FCC+6RV7",
+            "host_utm": [
+              352654.11,
+              3322052.06
+            ],
+            "kwp": 21.1,
+            "euclidean_m": 136.0,
+            "conductor_len_m": 174.1,
+            "i_peak_amp": 32.1,
+            "cable_spec": "XLPE Al 4x35mm2",
+            "vdrop_pct": 2.21,
+            "iec_pass_le_3pct": true,
+            "annual_i2r_loss_kwh": 566.0,
+            "conductor_capex_egp": 60935.0
+          }
+        ]
+      }
+    }
+  }
+}
