@@ -9,7 +9,8 @@ import type {
 const EARTH_RADIUS_M = 6371000;
 const EGP_PER_USD = 54;
 const CO2_KG_PER_KWH = 0.55;
-const TIER7_TARIFF_EGP = 2.74;
+// Reference residential tariff used across Role 2 EaaS economics (aligned with bill calculator/report)
+const TIER7_TARIFF_EGP = 2.79;
 const EAAS_DISCOUNT = 0.2;
 const PV_CAPEX_EGP_PER_KWP = 14500;
 const BESS_CAPEX_EGP_PER_KWH = 12500;
@@ -495,7 +496,7 @@ export function analyzeCustomSelection(
   const peakShavePct =
     totalSolarKwp > 0 ? Math.min(34, 25.1 * Math.pow(Math.min(1.5, config.bessRatioKwhPerKwp), 0.72)) : 0;
 
-  // EaaS sells solar electricity at 20% discount to Tier-7 tariff (2.192 EGP/kWh)
+  // EaaS sells solar electricity at 20% discount to Tier-7 tariff (2.232 EGP/kWh)
   const eaasTariff = TIER7_TARIFF_EGP * (1 - EAAS_DISCOUNT);
   // Effective revenue captures full compound self-consumption + shared metering credit
   const annualEaasRevenueEgp = Math.round(annualYieldKwh * eaasTariff);

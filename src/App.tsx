@@ -41,7 +41,8 @@ const FIFTH_SETTLEMENT_BOUNDS: [[number, number], [number, number]] = [
 ];
 
 export function App() {
-  const { scenariosData, loading, error, uploadScenariosFile } = useGeospatialData();
+  const { scenariosData, role2Summary, role2Hardware, loading, error, uploadScenariosFile } =
+    useGeospatialData();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Role & Navigation State (Default: Solar EPC full access, Al Dyar Compound active)
@@ -304,12 +305,25 @@ export function App() {
 
   if (loading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#0B111B] text-slate-200">
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-800 bg-[#0F1724] px-8 py-6">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
-          <div className="text-sm font-semibold text-white">Loading New Cairo 3D Geospatial Engine</div>
-          <div className="font-mono text-[11px] text-slate-400">
-            GlobalBuildingAtlas LoD1 · PVGIS v5.3 · Role 2 BESS Optimization
+      <div className="relative flex h-screen w-screen items-center justify-center overflow-hidden bg-[#0B111B] text-slate-200">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),transparent_45%),radial-gradient(ellipse_at_bottom_right,rgba(245,158,11,0.08),transparent_40%)]" />
+        <div className="pointer-events-none absolute inset-0 opacity-[0.08]" style={{ backgroundImage: 'linear-gradient(rgba(148,163,184,0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.35) 1px, transparent 1px)', backgroundSize: '44px 44px' }} />
+        <div className="relative flex flex-col items-center gap-4 rounded-2xl border border-slate-700/60 bg-[#0F1724]/90 px-10 py-8 shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+          <div className="flex items-center gap-3">
+            <div className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10">
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
+            </div>
+            <div>
+              <div className="text-[15px] font-extrabold tracking-[0.04em] text-white">ROOF POOLING</div>
+              <div className="text-[10px] font-semibold tracking-[0.14em] text-emerald-400 uppercase">New Cairo · Role 2 Engine</div>
+            </div>
+          </div>
+          <div className="h-px w-full bg-gradient-to-r from-transparent via-slate-600/70 to-transparent" />
+          <div className="text-center">
+            <div className="text-sm font-semibold text-slate-100">Loading 3D geospatial workspace</div>
+            <div className="mt-1 font-mono text-[10.5px] tracking-wide text-slate-400">
+              GlobalBuildingAtlas LoD1 · PVGIS v5.3 SARAH3 · 8,760h LFP dispatch
+            </div>
           </div>
         </div>
       </div>
@@ -420,13 +434,15 @@ export function App() {
         analysis={customAnalysis}
       />
 
-      {/* Executive 400px Right Sidebar with 4 Tabs */}
+      {/* Executive 400px Right Sidebar with 5 Tabs */}
       <ExecutiveSidebar
         scenario={activeScenario}
         metadata={scenariosData.metadata}
         activeTab={activeTab}
         onChangeTab={setActiveTab}
         activeRole={activeRole}
+        role2Summary={role2Summary}
+        role2Hardware={role2Hardware}
       />
 
       {/* Animated SVG "How It Works" Modal */}

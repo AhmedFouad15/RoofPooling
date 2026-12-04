@@ -206,6 +206,130 @@ export interface Role2AnalyticsPayload {
     };
     scenarios: Record<string, Record<string, number | boolean>>;
   } | null;
+  solarAudit?: Record<string, unknown> | null;
+}
+
+export interface Role2SummaryPayload {
+  owner: string;
+  scope: string;
+  status: string;
+  al_dyar_recommended_design: {
+    pv_kwp: number;
+    bess_kwh: number;
+    bess_chemistry: string;
+    compact_hosts: number;
+    host_radius_m: number;
+    hub: {
+      lat: number;
+      lon: number;
+      road_setback_m: number;
+      min_building_clearance_m: number;
+      dem_elev_m_asl: number;
+      slope_deg: number;
+    };
+    dispatch: {
+      annual_pv_kwh: number;
+      annual_load_kwh: number;
+      scr_pct: number;
+      peak_kw_shave_pct: number;
+      evening_peak_before_kw: number;
+      evening_peak_after_kw: number;
+      bms_derated_hours: number;
+      ac_balance_residual_kwh: number;
+      dc_balance_residual_kwh: number;
+    };
+    economics_at_490kwh: {
+      total_capex_egp: number;
+      phase1_irr_pct: number;
+      full_eaas_irr_pct: number;
+      full_payback_yrs: number;
+      backup_autonomy_hrs: number;
+    };
+    cable_audit: {
+      total_conductor_m: number;
+      shared_trench_m: number;
+      max_vdrop_pct: number;
+      iec_pass: boolean;
+      annual_i2r_loss_pct: number;
+      total_cable_trench_capex_egp: number;
+    };
+  };
+  endpoints: Record<string, string>;
+}
+
+export type HardwareIcon = 'sun' | 'zap' | 'battery' | 'cable';
+
+export interface HardwarePrice {
+  amount: number;
+  currency: 'EGP' | 'EUR';
+  basis: string;
+  confidence: 'listed' | 'budget' | 'indicative';
+}
+
+export interface HardwareSpec {
+  label: string;
+  value: string;
+}
+
+export interface HardwareAlternative {
+  label: string;
+  note: string;
+}
+
+export interface HardwareItem {
+  id: 'pv_module' | 'inverter' | 'bess' | 'lv_cable';
+  category: string;
+  icon: HardwareIcon;
+  brand: string;
+  model: string;
+  tagline: string;
+  quantity: number;
+  quantity_unit: string;
+  unit_price: HardwarePrice;
+  line_total_egp: number | null;
+  specs: HardwareSpec[];
+  why: string[];
+  alternatives: HardwareAlternative[];
+  source: {
+    label: string;
+    url?: string;
+  };
+}
+
+export interface Role2HardwarePayload {
+  scope: string;
+  reference_design: {
+    pv_kwp: number;
+    bess_kwh: number;
+    pooled_hosts: number;
+    usable_roof_m2: number;
+  };
+  summary: {
+    module_count: number;
+    installed_kwp: number;
+    array_area_m2: number;
+    roof_coverage_pct: number;
+    inverter_count: number;
+    ac_kw: number;
+    dc_ac_ratio: number;
+    bess_count: number;
+    bess_kwh: number;
+    bess_power_kw: number;
+    conductor_m: number;
+  };
+  top_pick: string;
+  items: HardwareItem[];
+  budget: {
+    module_egp: number;
+    bess_egp: number;
+    cable_egp: number;
+    inverter_eur: number;
+    anchored_egp: number;
+    modeled_capex_egp: number;
+    unallocated_egp: number;
+  };
+  notes: string[];
+  sources: Array<{ label: string; url?: string }>;
 }
 
 export type SelectionToolMode = 'inspect' | 'radius' | 'polygon' | 'multipick';

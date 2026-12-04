@@ -1,0 +1,247 @@
+{
+  "scope": "Al Dyar Compound procurement package — 493.2 kWp PV / 490 kWh BESS / 26 pooled roofs",
+  "reference_design": {
+    "pv_kwp": 493.2,
+    "bess_kwh": 490,
+    "pooled_hosts": 26,
+    "usable_roof_m2": 4930.6
+  },
+  "summary": {
+    "module_count": 796,
+    "installed_kwp": 493.52,
+    "array_area_m2": 2150.15,
+    "roof_coverage_pct": 43.61,
+    "inverter_count": 4,
+    "ac_kw": 400,
+    "dc_ac_ratio": 1.23,
+    "bess_count": 2,
+    "bess_kwh": 522,
+    "bess_power_kw": 250,
+    "conductor_m": 2808.2
+  },
+  "top_pick": "Buy 796 × Jinko Tiger Neo 66HL4M-BDV-620W at 8.75 EGP/Wp — it fits 493.5 kWp into 43.6% of the pooled roof area and costs 2.8% less per Wp than the 610 W Tongwei alternate.",
+  "items": [
+    {
+      "id": "pv_module",
+      "category": "PV Module",
+      "icon": "sun",
+      "brand": "Jinko Solar",
+      "model": "Tiger Neo 66HL4M-BDV-620W",
+      "tagline": "620 Wp N-type TOPCon bifacial dual-glass module",
+      "quantity": 796,
+      "quantity_unit": "modules",
+      "unit_price": {
+        "amount": 5425,
+        "currency": "EGP",
+        "basis": "8.75 EGP/Wp × 620 Wp; 32-module minimum order block",
+        "confidence": "listed"
+      },
+      "line_total_egp": 4318300,
+      "specs": [
+        { "label": "STC power", "value": "620 Wp" },
+        { "label": "Efficiency", "value": "22.95% (620 Wp / 2.701 m²)" },
+        { "label": "Cell technology", "value": "N-type TOPCon, 132 half-cells" },
+        { "label": "Dimensions", "value": "2,382 × 1,134 × 30 mm · 32.4 kg" },
+        { "label": "Pmax coefficient", "value": "-0.29 %/°C" },
+        { "label": "Warranty", "value": "12-yr product · 30-yr linear (87.4% at year 30)" }
+      ],
+      "why": [
+        "796 modules deliver 493.52 kWp on 2,150 m² — only 43.6% of Al Dyar's 4,930.6 m² usable roof area, leaving 56% for walkways, parapets and inter-row spacing.",
+        "At 8.75 EGP/Wp it is the lowest EGP-per-Wp tier-1 listing reviewed; the 610 W Tongwei TWMNH-66HD610 at 9.00 EGP/Wp needs 13 more modules and costs +120,500 EGP (+2.8%) for the same 493.2 kWp.",
+        "The -0.29 %/°C Pmax coefficient is better than the -0.35 %/°C assumed in the Role 2 thermal audit, recovering about 2.6% at the modelled 68.2 °C cell peak (5.68% annual heat derate).",
+        "Bifacial dual-glass construction suits flat white compound roofs and the 25-year EaaS horizon; 1% first-year and 0.4%/yr degradation match the 30-year warranty curve."
+      ],
+      "alternatives": [
+        {
+          "label": "Tongwei TWMNH-66HD610",
+          "note": "9.00 EGP/Wp · 610 Wp · 809 modules needed (+13) · +120,500 EGP (+2.8%). Keep as a second-source tender."
+        },
+        {
+          "label": "LONGi Hi-MO 7 LR7-72HGD-620M",
+          "note": "Same 620 Wp class and 30-year warranty, but no Egyptian EGP retail listing was found. Quote-only alternate."
+        }
+      ],
+      "source": {
+        "label": "Solar Market Egypt — module catalogue (8.75 EGP/Wp)",
+        "url": "https://www.solarmarketegypt.com/en/online-shop?category=Solar%20Modules"
+      }
+    },
+    {
+      "id": "inverter",
+      "category": "String Inverter",
+      "icon": "zap",
+      "brand": "Huawei",
+      "model": "SUN2000-100KTL-M2",
+      "tagline": "100 kW three-phase string inverter · 10 MPPT",
+      "quantity": 4,
+      "quantity_unit": "units",
+      "unit_price": {
+        "amount": 3890,
+        "currency": "EUR",
+        "basis": "ex-VAT EU distributor list price per unit",
+        "confidence": "indicative"
+      },
+      "line_total_egp": null,
+      "specs": [
+        { "label": "Rated / max AC", "value": "100 kW / 110 kVA" },
+        { "label": "MPPT channels", "value": "10 per unit · 20 DC inputs" },
+        { "label": "Peak efficiency", "value": "98.8% at 480 V · 98.6% at 400 V" },
+        { "label": "DC window", "value": "200–1,000 V MPPT · 1,100 V max" },
+        { "label": "Protection", "value": "IP66 · AFCI · Type II DC/AC SPD" },
+        { "label": "Warranty", "value": "5 years standard (extendable)" }
+      ],
+      "why": [
+        "4 × 100 kW = 400 kW AC against 493.2 kWp, a DC/AC ratio of 1.23; the modelled July PV peak is 378.1 kW, so the array is fully harvested with no clipping.",
+        "40 MPPT channels across 26 partially shaded roofs: a shaded roof only loses its own tracker instead of dragging down a 100 kW block.",
+        "400 kW AC keeps the 135.4 kW critical evening load well inside the plant's AC envelope while the 250 kW BESS covers the 333.3 kW post-shave evening peak.",
+        "98.8% peak efficiency and 1,100 V DC input reduce conversion and cable losses across the 140.1 m compact host radius."
+      ],
+      "alternatives": [
+        {
+          "label": "Sungrow SG110CX",
+          "note": "110 kW · 9 MPPT · 4 units give 440 kW but only 36 trackers across 26 roofs. Viable, lower granularity."
+        },
+        {
+          "label": "Huawei SUN2000-100KTL-M2 with smartlogger",
+          "note": "Add the plant controller / smartlogger as a separate BOS line; it is not included in the €3,890 unit price."
+        }
+      ],
+      "source": {
+        "label": "ShopEnergia — Huawei SUN2000-100KTL-M2 (€3,890 ex-VAT)",
+        "url": "https://shopenergia.eu/gb/inverter-di-stringa-trifase/632-huawei-sun2000-100ktl-m2-100kw-three-phase-pv-string-inverter-afci-8025223333201.html"
+      }
+    },
+    {
+      "id": "bess",
+      "category": "Battery Storage",
+      "icon": "battery",
+      "brand": "Jinko ESS",
+      "model": "SunGiga G2 JKS-261KLAA-125PLAB",
+      "tagline": "261 kWh / 125 kW liquid-cooled LFP all-in-one cabinet",
+      "quantity": 2,
+      "quantity_unit": "cabinets",
+      "unit_price": {
+        "amount": 3262500,
+        "currency": "EGP",
+        "basis": "261 kWh × 12,500 EGP/kWh installed allowance from the Role 2 sizing sweep",
+        "confidence": "budget"
+      },
+      "line_total_egp": 6525000,
+      "specs": [
+        { "label": "Usable energy", "value": "261 kWh per cabinet · 522 kWh total" },
+        { "label": "AC power", "value": "125 kW per cabinet · 250 kW total" },
+        { "label": "C-rate", "value": "0.48C on the 522 kWh pair (0.5P rating)" },
+        { "label": "Cells", "value": "314 Ah LFP · 5 packs · 832 V nominal" },
+        { "label": "Thermal", "value": "Liquid cooling · 2,850 kg · IP55 · -30 to 55 °C" },
+        { "label": "Warranty", "value": "5-yr product · 10-yr / 6,000-cycle performance" }
+      ],
+      "why": [
+        "2 × 261 kWh = 522 kWh and 2 × 125 kW = 250 kW: the closest catalogue pair to the 490 kWh / 245 kW Pareto knee, with only 32 kWh (6.5%) nameplate headroom.",
+        "The 490 kWh knee lifts SCR from 48.05% to 65.1%, shaves 25.1% of the evening peak and delivers 2.95 h backup autonomy; 522 kWh keeps that duty even after degradation.",
+        "Liquid cooling matches the thermal audit: 28.6 °C worst-case cell temperature versus 49.3 °C air-cooled, eliminating 163 derated hours per year in Cairo summers.",
+        "The integrated BMS, PCS, EMS and aerosol fire suppression remove separate container, HVAC and switchgear scope; up to 12 cabinets can be paralleled later."
+      ],
+      "alternatives": [
+        {
+          "label": "Jinko SunGiga G2 Plus 522 kWh / 130.5 kW",
+          "note": "Same energy in one larger cabinet, but 0.25C / 130.5 kW is too slow for the 245 kW evening shave."
+        },
+        {
+          "label": "Sungrow PowerStack ST215 (215 kWh / 100 kW)",
+          "note": "3 units = 645 kWh / 300 kW, about 23.5% more energy than the knee and a larger footprint."
+        },
+        {
+          "label": "Huawei LUNA2000-200KWH-2H1",
+          "note": "3 units = 581 kWh / 300 kW with grid-forming capability; strong tender alternate at a higher quote-only price."
+        }
+      ],
+      "source": {
+        "label": "Jinko ESS — SunGiga G2 261 kWh datasheet",
+        "url": "https://jinkoess.eu/downloads/files/jinko-ess-sungiga-g2-datasheet.pdf"
+      }
+    },
+    {
+      "id": "lv_cable",
+      "category": "LV Collection",
+      "icon": "cable",
+      "brand": "Elsewedy / Nexans class",
+      "model": "XLPE Al 4×35 mm² · 0.6/1 kV",
+      "tagline": "26 IEC-compliant feeders in a shared street trench",
+      "quantity": 2808.2,
+      "quantity_unit": "m conductor route",
+      "unit_price": {
+        "amount": 462.5,
+        "currency": "EGP",
+        "basis": "all-in per routed metre: conductor 350 EGP/m + shared trench 250 EGP/m over 1,263.7 m",
+        "confidence": "budget"
+      },
+      "line_total_egp": 1298795,
+      "specs": [
+        { "label": "Cable", "value": "XLPE Al 4×35 mm², 3-phase 400 V, 60 °C" },
+        { "label": "Feeders", "value": "26 · all IEC 60364-5-52 pass" },
+        { "label": "Max voltage drop", "value": "2.21% (limit 3.0%)" },
+        { "label": "Conductor route", "value": "2,808.2 m" },
+        { "label": "Shared trench", "value": "1,263.7 m" },
+        { "label": "I²R loss", "value": "7,614.9 kWh/yr · 0.82% of PV yield" }
+      ],
+      "why": [
+        "The IEC audit already sizes every one of the 26 feeders at XLPE Al 4×35 mm²; the worst feeder is 2.21% ΔV against the 3.0% limit.",
+        "2,808.2 m of conductor over a 1,263.7 m shared street trench is the compact 140.1 m-radius topology; it removes 11.19M EGP of cabling and civil cost versus the scattered 15-roof baseline.",
+        "Annual I²R loss of 7,614.9 kWh (0.82% of PV yield) is already inside the modelled revenue; conductor plus civil cost is 1,298,795 EGP."
+      ],
+      "alternatives": [
+        {
+          "label": "Copper 4×25 mm²",
+          "note": "Lower I²R but a higher conductor price; the aluminium 4×35 mm² audit already passes IEC with margin."
+        },
+        {
+          "label": "Scattered 15-roof baseline",
+          "note": "4.13% ΔV (IEC fail), 10,019.3 m conductor and 12,487,973 EGP cabling/civil — rejected by the compact clustering audit."
+        }
+      ],
+      "source": {
+        "label": "Role 2 IEC siting & cable audit (role2_bess_siting_cable_audit.json)",
+        "url": ""
+      }
+    }
+  ],
+  "budget": {
+    "module_egp": 4318300,
+    "bess_egp": 6525000,
+    "cable_egp": 1298795,
+    "inverter_eur": 15560,
+    "anchored_egp": 12142095,
+    "modeled_capex_egp": 14575195,
+    "unallocated_egp": 2433100
+  },
+  "notes": [
+    "Prices are procurement signals checked in December 2026, not binding quotes. Confirm Egyptian VAT, customs, freight, warranty terms and installer margin with the local distributor.",
+    "The BESS line uses the Role 2 model's 12,500 EGP/kWh installed allowance. Two 261 kWh cabinets add 32 kWh (6.5%) above the 490 kWh knee, so the BESS line is 6,525,000 EGP versus the knee's 6,125,000 EGP allowance.",
+    "The inverter is priced in EUR ex-VAT. FX and landed cost are intentionally excluded from the EGP reconciliation; the unallocated balance covers inverters, mounting, switchgear/EMS, installation and contingency.",
+    "The 796-module count rounds to 25 minimum order blocks of 32 modules (800 modules); the four spare modules cover transport breakage and commissioning.",
+    "Module efficiency is computed as 620 Wp / (2.382 m × 1.134 m) = 22.95% at STC.",
+    "Hardware is validated against the Al Dyar 493.2 kWp / 490 kWh design. Smaller scales should re-run the sizing sweep before reusing this bill of materials."
+  ],
+  "sources": [
+    {
+      "label": "Solar Market Egypt — PV modules (Jinko 620 W, Tongwei 610 W)",
+      "url": "https://www.solarmarketegypt.com/en/online-shop?category=Solar%20Modules"
+    },
+    {
+      "label": "Jinko Solar — Tiger Neo 66HL4M-BDV datasheet",
+      "url": "https://www.jinkosolar.com/uploads/JKM605-630N-66HL4M-BDV-F3-EN.pdf"
+    },
+    {
+      "label": "ShopEnergia — Huawei SUN2000-100KTL-M2",
+      "url": "https://shopenergia.eu/gb/inverter-di-stringa-trifase/632-huawei-sun2000-100ktl-m2-100kw-three-phase-pv-string-inverter-afci-8025223333201.html"
+    },
+    {
+      "label": "Jinko ESS — SunGiga G2 261 kWh datasheet",
+      "url": "https://jinkoess.eu/downloads/files/jinko-ess-sungiga-g2-datasheet.pdf"
+    },
+    {
+      "label": "Role 2 — BESS sizing sweep, IEC cable audit and PVGIS thermal audit",
+      "url": "data/role2_optimization/"
+    }
+  ]
+}

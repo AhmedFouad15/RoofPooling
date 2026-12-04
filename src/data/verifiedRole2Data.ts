@@ -1,3 +1,10 @@
+import rawHardwareRecommendations from '../../data/role2_optimization/role2_hardware_recommendations.json';
+import type { Role2HardwarePayload } from '../types/geospatial';
+
+// Verified offline fallback. The live backend serves the same canonical JSON from
+// /api/role2/hardware, so the UI never loses the procurement package if the API stalls.
+export const VERIFIED_HARDWARE_PAYLOAD = rawHardwareRecommendations as unknown as Role2HardwarePayload;
+
 export interface VerifiedSweepPoint {
   bess_kwh: number;
   scr_pct: number;

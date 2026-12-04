@@ -36,8 +36,10 @@ roof-pooling-giw26/
 │   ├── audit_real_pilot.py         # Real Al Dyar Compound (490 kWp) & 5th Settlement financial audit
 │   ├── calc_financials.py          # Multi-scale & EaaS SPV financial comparison model
 │   └── calc_startup_pl.py          # 3-Year Platform P&L projection (SaaS + EPC Design + EaaS)
+├── src/                            # React + TypeScript dashboard, Role 2 tabs & verified embedded fallbacks
+├── server.ts                       # Express + Vite middleware + Role 2 API (port 3000)
 ├── app/
-│   ├── index.html                  # Executive 3D MapLibre + Deck.gl interactive dashboard (Role 1 GBA + Role 2 seasonal/BESS KPIs)
+│   ├── index.html                  # Legacy static dashboard reference (Role 1 GBA + Role 2 KPIs)
 │   └── data/scenarios.json         # Pre-computed 5-scale New Cairo scenarios (2,137.1 KB)
 └── data/
     ├── role1_geospatial/           # Clipped Official GBA 3D GeoJSONs (WGS84 & EPSG:32636), OSM roads/zones & DEM/STAC audits
@@ -68,7 +70,16 @@ roof-pooling-giw26/
 
 ## Quick Start (Role 1, Role 2 Optimization Pipelines & 3D Prototype)
 
-1. **Regenerate Role 1 Verification Layers, Role 2 Solar/BESS Optimization & Interactive 3D Dashboard:**
+1. **Run the interactive 3D prototype + Role 2 backend:**
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`. The Express server serves the Vite/React dashboard, the verified scenario data, and the Role 2 compute API from one process. Use `npm run build` for a production bundle, then set `NODE_ENV=production` before `npm start` to serve `dist/`.
+
+2. **Regenerate Role 1 Verification Layers & Role 2 Solar/BESS Optimization:**
 
 ```bash
 python -u scripts/role1_verify_layers.py
@@ -77,15 +88,39 @@ python -u scripts/role2_solar_stage1.py
 python -u scripts/role2_bess_stage2.py
 python -u scripts/role2_generate_figures.py
 python -u scripts/build_pilot_geojson.py
-cd app
-python -m http.server 8080
 ```
-Then open `http://localhost:8080` in Chrome or Edge. *(Run `python -u scripts/role1_extract_gba_3d.py` when refreshing clipped extracts from the Greater Cairo `1.shp` / `1.dbf` archive; see [Role 1 Replication Manual](docs/pdfs/Role1_QGIS_and_Data_Replication_Manual.pdf) and [Role 2 Algorithms & Handoff Manual](docs/pdfs/Role2_Optimization_Algorithms_and_API_Handoff_Manual.pdf).)*
+*(Run `python -u scripts/role1_extract_gba_3d.py` when refreshing clipped extracts from the Greater Cairo `1.shp` / `1.dbf` archive; see [Role 1 Replication Manual](docs/pdfs/Role1_QGIS_and_Data_Replication_Manual.pdf) and [Role 2 Algorithms & Handoff Manual](docs/pdfs/Role2_Optimization_Algorithms_and_API_Handoff_Manual.pdf).)*
 
-2. **Run Financial Audit Scripts:**
+3. **Run Financial Audit Scripts:**
 
 ```bash
 python scripts/audit_real_pilot.py
 python scripts/calc_financials.py
 python scripts/calc_startup_pl.py
+```
+
+---
+
+## Role 2 Backend API
+
+The role-aware dashboard reads `/api/analytics`, `/api/role2/summary` and `/api/role2/hardware` at startup. If the API is unavailable, the UI falls back to the same verified Role 2 datasets embedded in `src/data/verifiedRole2Data.ts`.
+
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Service + dataset readiness |
+| `GET` | `/api/role2/summary` | Al Dyar recommended design, dispatch, economics, IEC KPIs |
+| `GET` | `/api/role2/sizing-sweep` | 0–1,000 kWh BESS Pareto sweep |
+| `GET` | `/api/role2/dispatch` | 8,760 h dispatch + representative summer/winter days |
+| `GET` | `/api/role2/siting-audit` | Constrained Weber hub + IEC 60364 cable audit |
+| `GET` | `/api/role2/solar-audit` | Stage 1 PVGIS / shading / thermal audit |
+| `GET` | `/api/role2/hardware` | Procurement-ready PV / inverter / BESS / cable BOM with Egypt pricing and data-driven fit |
+| `POST` | `/api/role2/bill-estimate` | EaaS resident bill estimate (`{ "monthlyBillEgp": 2500 }`) |
+| `GET` | `/api/scenarios` · `/data/scenarios.json` | Precomputed 5-scale dashboard scenarios |
+| `GET` | `/api/analytics` | Combined Role 2 datasets (dashboard compatibility) |
+
+```bash
+curl http://localhost:3000/api/role2/summary
+curl -X POST http://localhost:3000/api/role2/bill-estimate \
+  -H "Content-Type: application/json" \
+  -d '{"monthlyBillEgp":2500}'
 ```
