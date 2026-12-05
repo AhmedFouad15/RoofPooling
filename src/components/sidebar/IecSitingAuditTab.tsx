@@ -5,6 +5,7 @@ import {
   type WeberHubAuditRow,
 } from '../../data/verifiedRole2Data';
 import type { Role2AnalyticsPayload } from '../../types/geospatial';
+import { InfoTooltip } from '../InfoTooltip';
 
 interface IecSitingAuditTabProps {
   activeScenarioKey: string;
@@ -115,149 +116,168 @@ export const IecSitingAuditTab: React.FC<IecSitingAuditTabProps> = ({
     'Al Dyar 493.2 kWp · 3-Phase 400V XLPE Al @ 60 °C (<= 3.0% ΔV limit)';
 
   return (
-    <div className="flex flex-col gap-3.5">
-      {/* Before vs After Compact Clustering Card (Live from /api/analytics) */}
-      <section className="rounded-lg border border-slate-400/18 bg-[#182234]/85 p-3">
-        <div className="text-[11px] font-bold text-white">
-          IEC 60364-5-52 Compact Clustering Proof
+    <div className="flex flex-col gap-4">
+      {/* Before vs After Compact Clustering */}
+      <section className="rounded-lg border border-[#E6ECE9] bg-white p-3.5 dark:border-[#1F3029] dark:bg-[#101A16]">
+        <div className="text-[12px] font-semibold text-[#111C18] dark:text-[#EDF3F0] flex items-center">
+          <span>Why Grouping Nearby Roofs Saves Cable Cost</span>
+          <InfoTooltip term="voltageDrop" />
         </div>
-        <div className="text-[10px] text-slate-400">{iecStandardLabel}</div>
+        <div className="mt-0.5 text-[10.5px] text-[#5B6E66] dark:text-[#8DA398]">{iecStandardLabel}</div>
 
-        {/* Before: Naive Scattered Baseline */}
-        <div className="mt-2.5 rounded-lg border border-red-500/30 border-l-[3px] border-l-red-500 bg-red-500/8 p-2.5">
+        {/* Before: Spread-Out Roofs */}
+        <div className="mt-3 border-t border-[#E6ECE9] pt-3 dark:border-[#1F3029]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">
-              Before · {naive.label}
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#B91C1C] dark:text-[#F87171]">
+              Before · Spread-Out Roofs
             </span>
-            <span className="font-mono text-[10px] font-bold text-red-300">IEC FAIL</span>
+            <span className="font-mono text-[10px] font-semibold text-[#B91C1C] dark:text-[#F87171]">FAILS &gt;3%</span>
           </div>
-          <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[10.5px]">
+          <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
             <div>
-              <span className="text-slate-400">Pool: </span>
-              <span className="font-mono text-slate-200">{naive.hosts}</span>
+              <span className="text-[#6B7D75] dark:text-[#8DA398]">Roofs: </span>
+              <span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">{naive.hosts}</span>
             </div>
             <div>
-              <span className="text-slate-400">Conductor: </span>
-              <span className="font-mono text-slate-200">{naive.conductorM}</span>
+              <span className="text-[#6B7D75] dark:text-[#8DA398]">Total Wire: </span>
+              <span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">{naive.conductorM}</span>
             </div>
             <div>
-              <span className="text-slate-400">Trench: </span>
-              <span className="font-mono text-slate-200">{naive.trenchM}</span>
+              <span className="text-[#6B7D75] dark:text-[#8DA398]">Street Trench: </span>
+              <span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">{naive.trenchM}</span>
             </div>
             <div>
-              <span className="text-slate-400">Cable: </span>
-              <span className="font-mono text-slate-200">{naive.cableSpec}</span>
+              <span className="text-[#6B7D75] dark:text-[#8DA398]">Cable Size: </span>
+              <span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">{naive.cableSpec}</span>
             </div>
-            <div>
-              <span className="text-slate-400">Max ΔV: </span>
-              <span className="font-mono font-semibold text-red-300">{naive.maxVdrop}</span>
+            <div className="flex items-center flex-wrap">
+              <span className="text-[#6B7D75] dark:text-[#8DA398] inline-flex items-center">
+                <span>Voltage Drop</span>
+                <InfoTooltip term="voltageDrop" size={11} />
+                <span>:&nbsp;</span>
+              </span>
+              <span className="font-mono font-semibold text-[#B91C1C] dark:text-[#F87171]">{naive.maxVdrop}</span>
             </div>
-            <div>
-              <span className="text-slate-400">I²R Loss: </span>
-              <span className="font-mono text-slate-200">{naive.i2rLoss}</span>
+            <div className="flex items-center flex-wrap">
+              <span className="text-[#6B7D75] dark:text-[#8DA398] inline-flex items-center">
+                <span>Cable Heat Loss</span>
+                <InfoTooltip term="i2rLoss" size={11} />
+                <span>:&nbsp;</span>
+              </span>
+              <span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">{naive.i2rLoss}</span>
             </div>
           </div>
-          <div className="mt-1.5 border-t border-red-500/20 pt-1.5 flex items-center justify-between text-[11px]">
-            <span className="text-slate-300">Cabling &amp; Civil CAPEX</span>
-            <span className="font-mono font-bold text-red-300">{naive.totalCostEgp}</span>
+          <div className="mt-2 flex items-center justify-between text-[11px]">
+            <span className="text-[#4A5D55] dark:text-[#B8C9C0]">Cables &amp; Digging Cost</span>
+            <span className="font-mono tabular-nums font-semibold text-[#B91C1C] dark:text-[#F87171]">
+              {naive.totalCostEgp}
+            </span>
           </div>
         </div>
 
-        {/* After: Compact Optimum */}
-        <div className="mt-2.5 rounded-lg border border-emerald-500/30 border-l-[3px] border-l-emerald-500 bg-emerald-500/8 p-2.5">
+        {/* After: Grouped Nearby Roofs */}
+        <div className="mt-3 rounded-lg border border-[#D4E6DC] bg-[#F3F8F5] p-3 dark:border-[#1F4A33] dark:bg-[#132A1E]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-              After · {compact.label}
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#14532D] dark:text-[#4ADE80]">
+              After · Grouped Nearby Roofs (140 m)
             </span>
-            <span className="font-mono text-[10px] font-bold text-emerald-300">ALL 26 PASS</span>
+            <span className="font-mono text-[10px] font-semibold text-[#14532D] dark:text-[#4ADE80]">ALL 26 PASS</span>
           </div>
-          <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[10.5px]">
+          <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
             <div>
-              <span className="text-slate-400">Pool: </span>
-              <span className="font-mono text-slate-100">{compact.hosts}</span>
+              <span className="text-[#5B6E66] dark:text-[#8DA398]">Roofs: </span>
+              <span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">{compact.hosts}</span>
             </div>
             <div>
-              <span className="text-slate-400">Conductor: </span>
-              <span className="font-mono text-emerald-300">
+              <span className="text-[#5B6E66] dark:text-[#8DA398]">Total Wire: </span>
+              <span className="font-mono font-semibold text-[#14532D] dark:text-[#4ADE80]">
                 {compact.conductorM} ({compact.conductorDeltaPct})
               </span>
             </div>
             <div>
-              <span className="text-slate-400">Trench: </span>
-              <span className="font-mono text-slate-100">{compact.trenchM}</span>
+              <span className="text-[#5B6E66] dark:text-[#8DA398]">Street Trench: </span>
+              <span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">{compact.trenchM}</span>
             </div>
             <div>
-              <span className="text-slate-400">Cable: </span>
-              <span className="font-mono text-slate-100">{compact.cableSpec}</span>
+              <span className="text-[#5B6E66] dark:text-[#8DA398]">Cable Size: </span>
+              <span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">{compact.cableSpec}</span>
             </div>
             <div>
-              <span className="text-slate-400">Max ΔV: </span>
-              <span className="font-mono font-semibold text-emerald-300">{compact.maxVdrop}</span>
+              <span className="text-[#5B6E66] dark:text-[#8DA398]">Voltage Drop: </span>
+              <span className="font-mono font-semibold text-[#14532D] dark:text-[#4ADE80]">{compact.maxVdrop}</span>
             </div>
             <div>
-              <span className="text-slate-400">I²R Loss: </span>
-              <span className="font-mono text-emerald-300">{compact.i2rLoss}</span>
+              <span className="text-[#5B6E66] dark:text-[#8DA398]">Cable Heat Loss: </span>
+              <span className="font-mono font-semibold text-[#14532D] dark:text-[#4ADE80]">{compact.i2rLoss}</span>
             </div>
           </div>
-          <div className="mt-1.5 border-t border-emerald-500/20 pt-1.5 flex items-center justify-between text-[11px]">
-            <span className="text-slate-200">Cabling &amp; Civil CAPEX</span>
-            <span className="font-mono font-bold text-emerald-300">
+          <div className="mt-2 border-t border-[#D4E6DC] pt-2 flex items-center justify-between text-[11.5px] dark:border-[#1F4A33]">
+            <span className="text-[#2C3E36] dark:text-[#B8C9C0]">Cables &amp; Digging Cost</span>
+            <span className="font-mono tabular-nums font-semibold text-[#14532D] dark:text-[#4ADE80]">
               {compact.totalCostEgp} ({compact.savingsPct})
             </span>
           </div>
-          <div className="mt-0.5 text-right font-mono text-[10px] text-emerald-400">
-            Saves {compact.savingsM} vs scattered baseline
+          <div className="mt-0.5 text-right font-mono tabular-nums text-[10.5px] text-[#14532D] dark:text-[#4ADE80]">
+            Saves {compact.savingsM} compared to spread-out roofs
           </div>
         </div>
       </section>
 
-      {/* Constrained Weber Street-Centerline Hub Telemetry Table */}
-      <section className="rounded-lg border border-slate-400/18 bg-[#182234]/85 p-3">
-        <div className="text-[11px] font-bold text-white">
-          Constrained Street-Centerline Hub Telemetry
+      {/* Roadside Battery Siting Check */}
+      <section className="rounded-lg border border-[#E6ECE9] bg-white p-3.5 dark:border-[#1F3029] dark:bg-[#101A16]">
+        <div className="text-[12px] font-semibold text-[#111C18] dark:text-[#EDF3F0] flex items-center">
+          <span>Roadside Battery Siting Check</span>
+          <InfoTooltip term="bessHub" />
         </div>
-        <div className="text-[10px] text-slate-400">
-          Drivable street-centerline hubs with verified roof-edge clearance &amp; Copernicus DEM slope check
+        <div className="mt-0.5 text-[10.5px] text-[#5B6E66] dark:text-[#8DA398]">
+          Verifies each shared battery sits beside a street on flat ground with safe building clearance
         </div>
 
-        <div className="mt-2.5 space-y-2">
+        <div className="mt-3 divide-y divide-[#E6ECE9] dark:divide-[#1F3029]">
           {hubTelemetry.map((row) => {
             const isHighlighted = activeScenarioKey === row.key;
             return (
               <div
                 key={row.key}
-                className={`rounded-lg border p-2.5 transition-colors ${
-                  isHighlighted
-                    ? 'border-cyan-500/50 bg-cyan-500/8'
-                    : 'border-slate-700/70 bg-slate-900/65'
+                className={`py-3 first:pt-1 last:pb-0 ${
+                  isHighlighted ? '-mx-3.5 bg-[#F3F8F5] px-3.5 dark:bg-[#132A1E]' : ''
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-white">{row.scale}</span>
-                  <span className="font-mono text-[10px] font-semibold text-emerald-400">
-                    STREET HUB · {row.status}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-semibold text-[#111C18] dark:text-[#EDF3F0]">{row.scale}</span>
+                  <span className="font-mono text-[10px] font-semibold text-[#14532D] dark:text-[#4ADE80]">
+                    SAFE SPOT · {row.status}
                   </span>
                 </div>
-                <div className="mt-0.5 text-[10px] text-cyan-300/90">{row.zoneLabel}</div>
-                <div className="mt-0.5 text-[10px] text-red-400/90 font-mono">
-                  Unconstrained: {row.unconstrainedStatus} · {row.unconstrainedRoadOffset}
+                <div className="mt-0.5 text-[10.5px] text-[#4A5D55] dark:text-[#B8C9C0]">{row.zoneLabel}</div>
+                <div className="mt-0.5 font-mono text-[10px] text-[#B91C1C] dark:text-[#F87171]">
+                  Simple center point: {row.unconstrainedStatus} · {row.unconstrainedRoadOffset}
                 </div>
-                <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-slate-800 pt-1.5 font-mono tabular-nums text-[10.5px]">
+                <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 font-mono tabular-nums text-[10.5px]">
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Road Setback</span>
-                    <span className="text-emerald-300">{row.constrainedRoadSetback}</span>
+                    <span className="text-[#6B7D75] dark:text-[#8DA398] inline-flex items-center font-sans">
+                      <span>Road Gap</span>
+                      <InfoTooltip term="roadSetback" size={11} />
+                    </span>
+                    <span className="font-medium text-[#14532D] dark:text-[#4ADE80]">{row.constrainedRoadSetback}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Roof Clear.</span>
-                    <span className="text-white">{row.polygonClearance}</span>
+                    <span className="text-[#6B7D75] dark:text-[#8DA398] inline-flex items-center font-sans">
+                      <span>Building Gap</span>
+                      <InfoTooltip term="roofClearance" size={11} />
+                    </span>
+                    <span className="font-medium text-[#111C18] dark:text-[#EDF3F0]">{row.polygonClearance}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">DEM Elev.</span>
-                    <span className="text-slate-200">{row.demElevM}</span>
+                    <span className="text-[#6B7D75] dark:text-[#8DA398] font-sans">Elevation</span>
+                    <span className="font-medium text-[#111C18] dark:text-[#EDF3F0]">{row.demElevM}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Slope</span>
-                    <span className="text-emerald-300">{row.demSlopeDeg}</span>
+                    <span className="text-[#6B7D75] dark:text-[#8DA398] inline-flex items-center font-sans">
+                      <span>Slope</span>
+                      <InfoTooltip term="demSlope" size={11} />
+                    </span>
+                    <span className="font-medium text-[#14532D] dark:text-[#4ADE80]">{row.demSlopeDeg}</span>
                   </div>
                 </div>
               </div>

@@ -72,6 +72,36 @@ export interface BessHub {
   efc_per_yr?: number;
 }
 
+export type OptimizationStrategyKey = 'balanced_pareto' | 'max_energy' | 'min_cost';
+
+export interface StrategyNumericMetrics {
+  buildingsTotal: number;
+  pooledHosts: number;
+  solarKwp: number;
+  annualYieldKwh: number;
+  bessKwh: number;
+  capexEgp: number;
+  lcoeEgpKwh: number;
+  paybackYrs: number;
+  irrPct: number;
+  scrPct: number;
+  peakShavePct: number;
+  eveningKwhShavePct: number;
+  backupAutonomyHrs: number;
+  maxVdropPct: number;
+  totalConductorM: number;
+  co2TonsYr: number;
+}
+
+export interface StrategyMetadata {
+  key: OptimizationStrategyKey;
+  label: string;
+  shortLabel: string;
+  methodBadge: string;
+  engineeringMethod: string;
+  summary: string;
+}
+
 export interface ScenarioKpis {
   buildings_total: number;
   pooled_hosts: number;
@@ -84,6 +114,10 @@ export interface ScenarioKpis {
   co2_tons_yr: string;
   verdict: string;
   regulatory: string;
+  lcoe_egp_kwh?: string;
+  scr_pct?: string;
+  peak_shave_pct?: string;
+  max_vdrop_pct?: string;
 }
 
 export interface CameraSpec {
@@ -105,6 +139,8 @@ export interface ScenarioData {
   arcs: EnergyArc[];
   roads: [number, number][][];
   geojson: BuildingFeatureCollection;
+  activeStrategy?: StrategyMetadata;
+  numericMetrics?: StrategyNumericMetrics;
 }
 
 export interface ScenariosPayload {

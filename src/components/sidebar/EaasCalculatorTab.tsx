@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Radio } from 'lucide-react';
 import type { Role2AnalyticsPayload } from '../../types/geospatial';
+import { InfoTooltip } from '../InfoTooltip';
 
 const GRID_TARIFF = 2.79;
 const POOL_TARIFF = 2.232; // -20% discount
@@ -46,7 +47,6 @@ export const EaasCalculatorTab: React.FC<EaasCalculatorTabProps> = ({ analyticsD
     const annualSavings = monthlySavings * 12;
     const estMonthlyKwh = Math.round(monthlyBillEgp / GRID_TARIFF);
 
-    // 10-year cumulative savings assuming 6% annual grid tariff escalation
     let tenYrSavings = 0;
     for (let yr = 0; yr < 10; yr++) {
       tenYrSavings += annualSavings * Math.pow(1 + ANNUAL_ESCALATION, yr);
@@ -61,7 +61,6 @@ export const EaasCalculatorTab: React.FC<EaasCalculatorTabProps> = ({ analyticsD
     };
   }, [monthlyBillEgp]);
 
-  // Prefer the Role 2 backend estimate; fall back to the verified local formula when offline.
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -97,23 +96,24 @@ export const EaasCalculatorTab: React.FC<EaasCalculatorTabProps> = ({ analyticsD
     : calc;
 
   return (
-    <div className="flex flex-col gap-3.5">
-      {/* 1. Interactive Resident Monthly Bill Slider */}
-      <section className="rounded-lg border border-slate-400/18 bg-[#182234]/85 p-3.5">
+    <div className="flex flex-col gap-4">
+      {/* 1. Resident Monthly Bill Calculator */}
+      <section className="rounded-lg border border-[#E6ECE9] bg-white p-3.5 dark:border-[#1F3029] dark:bg-[#101A16]">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="text-[11.5px] font-bold text-white">
-              Resident EaaS Bill Calculator
+            <div className="text-[12px] font-semibold text-[#111C18] dark:text-[#EDF3F0] flex items-center">
+              <span>Monthly Bill Savings Calculator</span>
+              <InfoTooltip term="eaas" />
             </div>
-            <div className="text-[10px] text-slate-400">
-              -20% clean tariff (<span className="font-mono text-slate-300">2.79 → 2.232 EGP/kWh</span>) · 0 EGP upfront
+            <div className="mt-0.5 text-[10.5px] text-[#5B6E66] dark:text-[#8DA398]">
+              20% cheaper rate (<span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">2.79 → 2.232 EGP/kWh</span>) · 0 EGP upfront
             </div>
           </div>
-          <div className="text-right">
-            <div className="font-mono tabular-nums text-base font-bold text-white">
+          <div className="text-right shrink-0">
+            <div className="font-mono tabular-nums text-base font-bold text-[#111C18] dark:text-[#EDF3F0]">
               {monthlyBillEgp.toLocaleString()} EGP
             </div>
-            <div className="font-mono text-[9.5px] text-slate-400">
+            <div className="font-mono tabular-nums text-[10px] text-[#6B7D75] dark:text-[#8DA398]">
               ~{display.estMonthlyKwh.toLocaleString()} kWh/mo
             </div>
           </div>
@@ -130,7 +130,7 @@ export const EaasCalculatorTab: React.FC<EaasCalculatorTabProps> = ({ analyticsD
             aria-label="Current monthly electricity bill in EGP"
             className="rp-slider w-full"
           />
-          <div className="mt-1 flex justify-between font-mono text-[9.5px] text-slate-500">
+          <div className="mt-1 flex justify-between font-mono text-[9.5px] text-[#7A8B84] dark:text-[#8DA398]">
             <span>500 EGP/mo</span>
             <span>2,500 EGP</span>
             <span>5,000 EGP</span>
@@ -138,124 +138,139 @@ export const EaasCalculatorTab: React.FC<EaasCalculatorTabProps> = ({ analyticsD
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-2.5 py-2">
-            <div className="text-[9.5px] uppercase tracking-wider text-slate-400">Upfront Hardware</div>
-            <div className="mt-0.5 font-mono tabular-nums text-sm font-bold text-emerald-400">
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
+          <div className="rounded-lg border border-[#E6ECE9] bg-[#F7F9F8] px-3 py-2 dark:border-[#1F3029] dark:bg-[#14211C]">
+            <div className="text-[9.5px] uppercase tracking-[0.06em] text-[#6B7D75] dark:text-[#8DA398]">Upfront Hardware</div>
+            <div className="mt-0.5 font-mono tabular-nums text-sm font-bold text-[#14532D] dark:text-[#4ADE80]">
               0 EGP
             </div>
           </div>
-          <div className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-2.5 py-2">
-            <div className="text-[9.5px] uppercase tracking-wider text-slate-400">New Monthly Bill</div>
-            <div className="mt-0.5 font-mono tabular-nums text-sm font-bold text-white">
+          <div className="rounded-lg border border-[#E6ECE9] bg-[#F7F9F8] px-3 py-2 dark:border-[#1F3029] dark:bg-[#14211C]">
+            <div className="text-[9.5px] uppercase tracking-[0.06em] text-[#6B7D75] dark:text-[#8DA398]">New Monthly Bill</div>
+            <div className="mt-0.5 font-mono tabular-nums text-sm font-bold text-[#111C18] dark:text-[#EDF3F0]">
               {display.newMonthlyBill.toLocaleString()} EGP
             </div>
           </div>
-          <div className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-2.5 py-2">
-            <div className="text-[9.5px] uppercase tracking-wider text-slate-400">Monthly / Annual Saved</div>
-            <div className="mt-0.5 font-mono tabular-nums text-[12px] font-bold text-emerald-300">
+          <div className="rounded-lg border border-[#E6ECE9] bg-[#F7F9F8] px-3 py-2 dark:border-[#1F3029] dark:bg-[#14211C]">
+            <div className="text-[9.5px] uppercase tracking-[0.06em] text-[#6B7D75] dark:text-[#8DA398]">Monthly / Annual Saved</div>
+            <div className="mt-0.5 font-mono tabular-nums text-[12px] font-bold text-[#14532D] dark:text-[#4ADE80]">
               {display.monthlySavings.toLocaleString()} / {display.annualSavings.toLocaleString()} EGP
             </div>
           </div>
-          <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-2">
-            <div className="text-[9.5px] uppercase tracking-wider text-emerald-300">10-Yr Cumulative (6%/yr)</div>
-            <div className="mt-0.5 font-mono tabular-nums text-sm font-bold text-emerald-300">
+          <div className="rounded-lg border border-[#D4E6DC] bg-[#F3F8F5] px-3 py-2 dark:border-[#1F4A33] dark:bg-[#132A1E]">
+            <div className="text-[9.5px] uppercase tracking-[0.06em] text-[#14532D] dark:text-[#4ADE80]">10-Yr Cumulative (6%/yr)</div>
+            <div className="mt-0.5 font-mono tabular-nums text-sm font-bold text-[#14532D] dark:text-[#4ADE80]">
               {display.tenYrSavings.toLocaleString()} EGP
             </div>
           </div>
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-700/60 pt-2 text-[9.5px]">
-          <span className="flex items-center gap-1.5 font-medium text-slate-400">
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E6ECE9] pt-2 text-[10px] dark:border-[#1F3029]">
+          <span className="flex items-center gap-1.5 font-medium text-[#5B6E66] dark:text-[#8DA398]">
             {apiEstimate ? (
-              <Check className="h-3 w-3 text-emerald-400" />
+              <Check className="h-3 w-3 text-[#14532D] dark:text-[#4ADE80]" />
             ) : (
-              <Radio className="h-3 w-3 text-slate-500" />
+              <Radio className="h-3 w-3 text-[#7A8B84] dark:text-[#8DA398]" />
             )}
-            {apiEstimate ? 'Computed by Role 2 API' : 'Verified local formula'}
+            {apiEstimate ? 'Live bill calculation' : 'Standard bill formula'}
           </span>
-          <span className="font-mono text-slate-500">
-            {apiEstimate ? 'POST /api/role2/bill-estimate' : '2.79 EGP/kWh · 20% EaaS discount'}
+          <span className="font-mono text-[#7A8B84] dark:text-[#8DA398]">
+            2.79 EGP/kWh · 20% off
           </span>
         </div>
       </section>
 
-      {/* 2. 3-Way EaaS Value Split Diagram (Al Dyar 493.2 kWp / 490 kWh) */}
-      <section className="rounded-lg border border-slate-400/18 bg-[#182234]/85 p-3.5">
-        <div className="text-[11.5px] font-bold text-white">
-          3-Way EaaS Value Split (Al Dyar 493.2 kWp / 490 kWh)
+      {/* 2. How Everyone Benefits */}
+      <section className="rounded-lg border border-[#E6ECE9] bg-white p-3.5 dark:border-[#1F3029] dark:bg-[#101A16]">
+        <div className="text-[12px] font-semibold text-[#111C18] dark:text-[#EDF3F0] flex items-center">
+          <span>How Everyone Benefits (493.2 kWp / 490 kWh)</span>
+          <InfoTooltip term="eaas" />
         </div>
-        <div className="text-[10px] text-slate-400">
-          Aligned zero-CAPEX structure across residents, sunny roof hosts, and SPV equity
+        <div className="mt-0.5 text-[10.5px] text-[#5B6E66] dark:text-[#8DA398]">
+          0 EGP upfront for residents and roof owners—funded by a project investor
         </div>
 
-        {/* Visual Flow Bar */}
-        <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-900">
-          <div className="h-full bg-blue-500" style={{ width: '38%' }} title="Residents -20% Savings" />
-          <div className="h-full bg-emerald-500" style={{ width: '17%' }} title="26 Roof Hosts +10% Credit" />
+        {/* Visual Split Bar */}
+        <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-[#E6ECE9] dark:bg-[#1F3029]">
+          <div className="h-full bg-[#2563EB]" style={{ width: '38%' }} title="Residents -20% Savings" />
+          <div className="h-full bg-[#14532D] dark:bg-[#22C55E]" style={{ width: '17%' }} title="26 Roof Hosts +10% Credit" />
           <div
-            className="h-full bg-amber-500"
+            className="h-full bg-[#D97706]"
             style={{ width: '45%' }}
-            title={`EaaS SPV Investor ${alDyarEconomics.fullIrr.toFixed(2)}% IRR`}
+            title={`Project Investor ${alDyarEconomics.fullIrr.toFixed(2)}% IRR`}
           />
         </div>
 
-        <div className="mt-3 space-y-2.5">
-          {/* Stakeholder 1: Participating Residents */}
-          <div className="rounded-lg border border-blue-500/30 border-l-[3px] border-l-blue-500 bg-blue-500/8 p-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-bold text-blue-300">
-                1. Participating Residents (Off-Takers)
+        <div className="mt-3 divide-y divide-[#E6ECE9] dark:divide-[#1F3029]">
+          {/* 1. Participating Residents */}
+          <div className="py-2.5 first:pt-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] flex items-center">
+                <span>1. Participating Residents</span>
+                <InfoTooltip term="offTaker" size={11} />
               </span>
-              <span className="font-mono text-[11px] font-bold text-white">-20% Bill</span>
+              <span className="font-mono text-[11px] font-bold text-[#111C18] dark:text-[#EDF3F0]">-20% Bill</span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-300">
-              <span className="font-mono tabular-nums text-blue-200">
+            <p className="mt-1 text-[11px] leading-relaxed text-[#4A5D55] dark:text-[#B8C9C0]">
+              <span className="font-mono tabular-nums font-medium text-[#111C18] dark:text-[#EDF3F0]">
                 {alDyarEconomics.compoundSavingsEgp.toLocaleString()} EGP/yr
               </span>{' '}
-              compound savings · <span className="font-mono">0 EGP</span> upfront ·{' '}
-              <span className="font-mono">{POOL_TARIFF} EGP/kWh</span> pooled rate
-            </div>
+              saved across the compound · <span className="font-mono">0 EGP</span> upfront ·{' '}
+              <span className="font-mono">{POOL_TARIFF} EGP/kWh</span> shared rate
+            </p>
           </div>
 
-          {/* Stakeholder 2: 26 Sunny Roof Hosts */}
-          <div className="rounded-lg border border-emerald-500/30 border-l-[3px] border-l-emerald-500 bg-emerald-500/8 p-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-bold text-emerald-300">
-                2. 26 Sunny Roof Hosts (Compact Cluster)
+          {/* 2. 26 Sunny Roof Hosts */}
+          <div className="py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[#14532D] dark:text-[#4ADE80] flex items-center">
+                <span>2. 26 Sunny Roof Owners</span>
+                <InfoTooltip term="solarHost" size={11} />
               </span>
-              <span className="font-mono text-[11px] font-bold text-white">+10% PPA Credit</span>
+              <span className="font-mono text-[11px] font-bold text-[#111C18] dark:text-[#EDF3F0] inline-flex items-center">
+                <span>+10% Credit</span>
+                <InfoTooltip term="ppaCredit" size={11} />
+              </span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-300">
-              Passive gross PPA credit on clean roof lease · Zero maintenance, cleaning, or inverter liability
-            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#4A5D55] dark:text-[#B8C9C0]">
+              Extra 10% bill credit for hosting solar panels · No cleaning, repair, or equipment costs
+            </p>
           </div>
 
-          {/* Stakeholder 3: EaaS SPV Investor */}
-          <div className="rounded-lg border border-amber-500/30 border-l-[3px] border-l-amber-500 bg-amber-500/8 p-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-bold text-amber-300">
-                3. EaaS SPV Investor
+          {/* 3. Project Investor */}
+          <div className="pt-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[#B45309] dark:text-[#FBBF24] flex items-center">
+                <span>3. Project Investor (SPV)</span>
+                <InfoTooltip term="spv" size={11} />
               </span>
-              <span className="font-mono text-[11px] font-bold text-emerald-300">
-                {alDyarEconomics.fullIrr.toFixed(2)}% IRR
+              <span className="font-mono tabular-nums text-[11px] font-bold text-[#14532D] dark:text-[#4ADE80] inline-flex items-center">
+                <span>{alDyarEconomics.fullIrr.toFixed(2)}% IRR</span>
+                <InfoTooltip term="irr" size={11} />
               </span>
             </div>
-            <div className="mt-1 space-y-0.5 text-[11px] text-slate-300">
+            <div className="mt-1 space-y-0.5 text-[11px] text-[#4A5D55] dark:text-[#B8C9C0]">
               <div>
-                CAPEX:{' '}
-                <span className="font-mono tabular-nums text-white">
+                Upfront Cost:{' '}
+                <span className="font-mono tabular-nums font-medium text-[#111C18] dark:text-[#EDF3F0]">
                   {alDyarEconomics.capexEgp.toLocaleString()} EGP (${alDyarEconomics.capexUsd.toLocaleString()})
                 </span>{' '}
                 · Payback:{' '}
-                <span className="font-mono tabular-nums text-emerald-300">
+                <span className="font-mono tabular-nums font-medium text-[#14532D] dark:text-[#4ADE80]">
                   {alDyarEconomics.fullPayback.toFixed(2)} yrs
                 </span>
               </div>
-              <div className="text-[10.5px] text-slate-400">
-                Conservative Phase-1 zero-export IRR:{' '}
-                <span className="font-mono text-amber-300">{alDyarEconomics.ph1Irr.toFixed(2)}%</span> ·{' '}
-                <span className="font-mono text-slate-200">&lt; 500 kW</span> EgyptERA Circular 3/2023 exempt
+              <div className="text-[10.5px] text-[#6B7D75] dark:text-[#8DA398] flex flex-wrap items-center gap-x-1">
+                <span className="inline-flex items-center">
+                  <span>Zero-export return:</span>
+                  <InfoTooltip term="zeroExport" size={11} />
+                </span>
+                <span className="font-mono text-[#B45309] dark:text-[#FBBF24]">{alDyarEconomics.ph1Irr.toFixed(2)}%</span>
+                <span>·</span>
+                <span className="inline-flex items-center">
+                  <span className="font-mono text-[#3C4F47] dark:text-[#B8C9C0]">&lt; 500 kW exempt</span>
+                  <InfoTooltip term="egypteraCircular" size={11} />
+                </span>
               </div>
             </div>
           </div>

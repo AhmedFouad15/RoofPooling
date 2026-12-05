@@ -1,0 +1,112 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRole(role) {
+      return role is string && role in ['solar_company', 'compound_rep', 'developer'];
+    }
+
+    // --- Entity Validation Blueprint: UserProfile ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'role',
+          'onboardingCompleted',
+          'onboardingStep',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'role',
+          'onboardingCompleted',
+          'onboardingStep',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && isValidRole(data.role)
+        && data.onboardingCompleted is bool
+        && data.onboardingStep is int
+        && data.onboardingStep >= 0
+        && data.onboardingStep <= 4
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      // Strictly owner-only single-document read; never allow collection listing
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      // Create: verified owner, valid schema, server timestamps on create
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Update: validation helper first, immutable uid & createdAt, action-based allowlists
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Progress or complete first-time onboarding (with optional role choice)
+          incoming().diff(existing()).affectedKeys().hasOnly(['onboardingStep', 'onboardingCompleted', 'role', 'updatedAt'])
+          // Action 2: Update workspace role preference or display name
+          || incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt'])
+          // Action 3: Update onboarding step only
+          || incoming().diff(existing()).affectedKeys().hasOnly(['onboardingStep', 'updatedAt'])
+          // Action 4: Update role only
+          || incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt'])
+        );
+
+      // Delete: verified owner only
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+  }
+}

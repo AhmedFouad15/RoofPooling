@@ -1,6 +1,7 @@
 import React from 'react';
 import { EEHC_CAPMAS_TIERS, type ConsumptionTierOption } from '../../data/verifiedRole2Data';
 import type { UserRole } from '../../types/geospatial';
+import { InfoTooltip } from '../InfoTooltip';
 
 export interface OnboardingState {
   numProperties: number;
@@ -44,9 +45,7 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
   const rawSolarRatio = availableSolarKwh / totalDemandKwh;
   const isSingleHome = state.numProperties === 1;
 
-  // Exact Role 2 coverage formulas:
-  // Single property joining pool => 51.3% direct daytime solar + evening BESS SSR, capped against pool supply
-  // Multi-home / compound / EPC => min(85, round(raw_solar_ratio * 65.1, 1))
+  // Exact Role 2 coverage formulas preserved
   const estimatedCoveragePct = isSingleHome
     ? Math.min(51.3, Math.round(rawSolarRatio * 65.1 * 10) / 10)
     : Math.min(85, Math.round(rawSolarRatio * 65.1 * 10) / 10);
@@ -54,7 +53,6 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
   const coveredKwhYr = Math.round(totalDemandKwh * (estimatedCoveragePct / 100));
   const annualResidentSavingsEgp = Math.round(coveredKwhYr * 2.79 * 0.2);
   const co2AvoidedTonsYr = (coveredKwhYr * 0.55) / 1000;
-  // +10% gross PPA lease credit shared among sunny host roofs
   const hostLeaseCreditsEgp = Math.round(coveredKwhYr * 2.79 * 0.8 * 0.1);
 
   const quickPresets =
@@ -73,123 +71,141 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
         ];
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Live Coverage Progress Card */}
-      <section className="rounded-lg border border-emerald-500/35 bg-[#132234]/95 p-3">
+    <div className="flex flex-col gap-4">
+      {/* Live Coverage Summary */}
+      <section className="rounded-lg border border-[#D4E6DC] bg-[#F3F8F5] p-3.5 dark:border-[#1F4A33] dark:bg-[#132A1E]">
         <div className="flex items-baseline justify-between gap-2">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-              Estimated Direct Clean Coverage
+          <div className="min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#14532D] dark:text-[#4ADE80] flex items-center">
+              <span>Share of Electricity Covered by Solar</span>
+              <InfoTooltip term="scr" size={11} />
             </div>
-            <div className="text-[10.5px] text-slate-400">{availableSolarSourceLabel}</div>
+            <div className="mt-0.5 truncate text-[11px] text-[#4A5D55] dark:text-[#B8C9C0]">
+              {availableSolarSourceLabel}
+            </div>
           </div>
-          <div className="font-mono tabular-nums text-2xl font-extrabold text-emerald-400">
+          <div className="font-mono tabular-nums text-2xl font-bold text-[#14532D] shrink-0 dark:text-[#4ADE80]">
             {estimatedCoveragePct.toFixed(1)}%
           </div>
         </div>
 
-        {/* Horizontal Progress Bar */}
-        <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-900/90 border border-slate-700/60">
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#DCE9E1] dark:bg-[#1C3B2B]">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
+            className="h-full rounded-full bg-[#14532D] transition-all duration-300 dark:bg-[#22C55E]"
             style={{ width: `${Math.min(100, Math.max(2, estimatedCoveragePct))}%` }}
           />
         </div>
-        <div className="mt-1.5 flex items-center justify-between font-mono text-[9.5px] text-slate-400">
+        <div className="mt-2 flex items-center justify-between font-mono tabular-nums text-[10px] text-[#5B6E66] dark:text-[#8DA398]">
           <span>
-            Pool Supply: <span className="text-slate-200">{Math.round(availableSolarKwh).toLocaleString()} kWh/yr</span>
+            Solar Supply:{' '}
+            <span className="font-semibold text-[#111C18] dark:text-[#EDF3F0]">
+              {Math.round(availableSolarKwh).toLocaleString()} kWh/yr
+            </span>
           </span>
           <span>
-            Demand: <span className="text-slate-200">{Math.round(totalDemandKwh).toLocaleString()} kWh/yr</span>
+            Total Demand:{' '}
+            <span className="font-semibold text-[#111C18] dark:text-[#EDF3F0]">
+              {Math.round(totalDemandKwh).toLocaleString()} kWh/yr
+            </span>
           </span>
         </div>
 
-        <p className="mt-2 rounded bg-slate-900/80 border border-slate-800 px-2 py-1.5 text-[10px] leading-relaxed text-slate-400">
+        <p className="mt-2.5 border-t border-[#D4E6DC] pt-2 text-[10.5px] leading-relaxed text-[#4A5D55] dark:border-[#1F4A33] dark:text-[#B8C9C0]">
           {isSingleHome
-            ? 'Single-home join applies Role 2 verified 8,760h Water-Filling LFP self-sufficiency (51.3% direct solar + evening battery; 65.1% solar utilization).'
-            : 'Grid backup supplies late-night hours beyond the 10%–95% LFP SOC envelope (max 85% direct Solar+BESS ceiling with Role 2 65.1% dispatch factor).'}
+            ? 'For one home, solar panels plus the shared evening battery cover up to 51.3% of yearly power use; the grid supplies the rest.'
+            : 'The shared solar and battery pool covers daytime and evening peak hours (up to 85% max), while the grid covers late-night hours.'}
         </p>
       </section>
 
-      {/* Live Output KPI Grid */}
+      {/* Output KPI Grid */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-lg border border-slate-400/18 bg-[#182234]/90 px-2.5 py-2">
-          <div className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-lg border border-[#E6ECE9] bg-[#F7F9F8] px-3 py-2.5 dark:border-[#1F3029] dark:bg-[#14211C]">
+          <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#6B7D75] dark:text-[#8DA398]">
             Est. Annual Demand
           </div>
-          <div className="mt-0.5 font-mono tabular-nums text-[12px] font-bold text-white">
+          <div className="mt-0.5 font-mono tabular-nums text-[12.5px] font-semibold text-[#111C18] dark:text-[#EDF3F0]">
             {Math.round(totalDemandKwh).toLocaleString()} kWh/yr
           </div>
-          <div className="font-mono tabular-nums text-[9.5px] text-slate-400">
+          <div className="font-mono tabular-nums text-[10px] text-[#6B7D75] dark:text-[#8DA398]">
             {Math.round(monthlyAvgKwh).toLocaleString()} kWh/mo avg
           </div>
         </div>
-        <div className="rounded-lg border border-slate-400/18 bg-[#182234]/90 px-2.5 py-2">
-          <div className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-lg border border-[#E6ECE9] bg-[#F7F9F8] px-3 py-2.5 dark:border-[#1F3029] dark:bg-[#14211C]">
+          <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#6B7D75] dark:text-[#8DA398]">
             Clean Energy Covered
           </div>
-          <div className="mt-0.5 font-mono tabular-nums text-[12px] font-bold text-emerald-400">
+          <div className="mt-0.5 font-mono tabular-nums text-[12.5px] font-semibold text-[#14532D] dark:text-[#4ADE80]">
             {coveredKwhYr.toLocaleString()} kWh/yr
           </div>
-          <div className="font-mono tabular-nums text-[9.5px] text-slate-400">
+          <div className="font-mono tabular-nums text-[10px] text-[#6B7D75] dark:text-[#8DA398]">
             {Math.round(coveredKwhYr / 12).toLocaleString()} kWh/mo clean
           </div>
         </div>
-        <div className="rounded-lg border border-slate-400/18 bg-[#182234]/90 px-2.5 py-2">
-          <div className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-lg border border-[#E6ECE9] bg-[#F7F9F8] px-3 py-2.5 dark:border-[#1F3029] dark:bg-[#14211C]">
+          <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#6B7D75] dark:text-[#8DA398]">
             Resident Savings (-20%)
           </div>
-          <div className="mt-0.5 font-mono tabular-nums text-[12px] font-bold text-emerald-300">
+          <div className="mt-0.5 font-mono tabular-nums text-[12.5px] font-semibold text-[#14532D] dark:text-[#4ADE80]">
             {annualResidentSavingsEgp.toLocaleString()} EGP/yr
           </div>
-          <div className="font-mono tabular-nums text-[9.5px] text-slate-400">
+          <div className="font-mono tabular-nums text-[10px] text-[#6B7D75] dark:text-[#8DA398]">
             0 EGP upfront CAPEX
           </div>
         </div>
-        <div className="rounded-lg border border-slate-400/18 bg-[#182234]/90 px-2.5 py-2">
-          <div className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="rounded-lg border border-[#E6ECE9] bg-[#F7F9F8] px-3 py-2.5 dark:border-[#1F3029] dark:bg-[#14211C]">
+          <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#6B7D75] dark:text-[#8DA398]">
             CO2 Avoided
           </div>
-          <div className="mt-0.5 font-mono tabular-nums text-[12px] font-bold text-cyan-300">
+          <div className="mt-0.5 font-mono tabular-nums text-[12.5px] font-semibold text-[#14532D] dark:text-[#4ADE80]">
             {co2AvoidedTonsYr.toFixed(1)} tons/yr
           </div>
-          <div className="font-mono tabular-nums text-[9.5px] text-slate-400">
+          <div className="font-mono tabular-nums text-[10px] text-[#6B7D75] dark:text-[#8DA398]">
             @ 0.55 kg CO2/kWh
           </div>
         </div>
       </div>
 
-      {/* Role-Specific Impact Callout */}
+      {/* Role-Specific Impact Note */}
       {activeRole === 'compound_rep' && (
-        <div className="rounded-lg border border-emerald-500/30 border-l-[3px] border-l-emerald-500 bg-emerald-500/8 px-3 py-2 text-[11px] text-slate-200">
-          <span className="font-semibold text-emerald-400">HOA Host Lease Credits (+10% PPA): </span>
-          <span className="font-mono tabular-nums font-bold text-white">
+        <div className="rounded-lg border border-[#D4E6DC] bg-[#F3F8F5] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#2C3E36] dark:border-[#1F4A33] dark:bg-[#132A1E] dark:text-[#B8C9C0]">
+          <span className="font-semibold text-[#14532D] dark:text-[#4ADE80] inline-flex items-center">
+            <span>Roof Host Bill Credits (+10%)</span>
+            <InfoTooltip term="ppaCredit" size={11} />
+            <span>:&nbsp;</span>
+          </span>
+          <span className="font-mono tabular-nums font-semibold text-[#111C18] dark:text-[#EDF3F0]">
             {hostLeaseCreditsEgp.toLocaleString()} EGP/yr
           </span>{' '}
-          distributed across the 26 compact Al Dyar host rooftops with zero HOA maintenance.
+          shared across the 26 solar-panel roofs with zero upkeep for the HOA.
         </div>
       )}
 
       {activeRole === 'developer' && (
-        <div className="rounded-lg border border-amber-500/30 border-l-[3px] border-l-amber-500 bg-amber-500/8 px-3 py-2 text-[11px] text-slate-200">
-          <span className="font-semibold text-amber-400">Masterplan Transformer Relief: </span>
-          <span className="font-mono tabular-nums font-bold text-white">-25.1% (-111.6 kW)</span>{' '}
-          evening peak load reduction with{' '}
-          <span className="font-mono tabular-nums font-bold text-cyan-300">2.95 hrs</span> critical-load
-          backup autonomy.
+        <div className="rounded-lg border border-[#E6ECE9] bg-white px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#2C3E36] dark:border-[#1F3029] dark:bg-[#101A16] dark:text-[#B8C9C0]">
+          <span className="font-semibold text-[#B45309] dark:text-[#FBBF24] inline-flex items-center">
+            <span>Transformer Relief</span>
+            <InfoTooltip term="transformerRelief" size={11} />
+            <span>:&nbsp;</span>
+          </span>
+          <span className="font-mono tabular-nums font-semibold text-[#111C18] dark:text-[#EDF3F0]">
+            -25.1% (-111.6 kW)
+          </span>{' '}
+          lower evening peak load plus{' '}
+          <span className="font-mono tabular-nums font-semibold text-[#14532D] dark:text-[#4ADE80]">2.95 hrs</span>{' '}
+          of backup power during outages.
         </div>
       )}
 
-      {/* Onboarding Inputs Panel */}
-      <section className="rounded-lg border border-slate-400/18 bg-[#182234]/85 p-3 space-y-3">
-        <div className="text-[11px] font-bold text-white">
-          EEHC / CAPMAS Occupancy &amp; Demand Inputs
+      {/* Occupancy & Demand Inputs */}
+      <section className="rounded-lg border border-[#E6ECE9] bg-white p-3.5 space-y-3.5 dark:border-[#1F3029] dark:bg-[#101A16]">
+        <div className="text-[12px] font-semibold text-[#111C18] dark:text-[#EDF3F0]">
+          Household &amp; Power Use Settings
         </div>
 
-        {/* 1. Number of Properties / Homes */}
+        {/* 1. Number of Properties */}
         <div>
-          <div className="flex items-center justify-between text-[11px]">
-            <label htmlFor="num-props-input" className="text-slate-300 font-medium">
+          <div className="flex items-center justify-between text-[11.5px]">
+            <label htmlFor="num-props-input" className="font-medium text-[#3C4F47] dark:text-[#B8C9C0]">
               Participating Homes / Units
             </label>
             <input
@@ -202,7 +218,7 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
                 const v = Math.max(1, Math.min(maxProperties, Number(e.target.value) || 1));
                 onChangeState({ ...state, numProperties: v });
               }}
-              className="w-20 rounded border border-slate-600 bg-slate-900 px-2 py-0.5 text-right font-mono tabular-nums text-xs font-bold text-white outline-none focus:border-emerald-400"
+              className="w-20 rounded-md border border-[#D4DDD8] bg-[#F7F9F8] px-2 py-0.5 text-right font-mono tabular-nums text-xs font-semibold text-[#111C18] outline-none focus:border-[#14532D] dark:border-[#293E35] dark:bg-[#14211C] dark:text-[#EDF3F0] dark:focus:border-[#4ADE80]"
             />
           </div>
           <input
@@ -212,18 +228,18 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
             step={1}
             value={state.numProperties}
             onChange={(e) => onChangeState({ ...state, numProperties: Number(e.target.value) })}
-            className="rp-slider mt-1.5 w-full"
+            className="rp-slider mt-2 w-full"
           />
-          <div className="mt-1.5 flex flex-wrap gap-1">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {quickPresets.map((p) => (
               <button
                 key={p.label}
                 type="button"
                 onClick={() => onChangeState({ ...state, numProperties: p.val })}
-                className={`rounded border px-2 py-0.5 font-mono text-[9.5px] transition-colors cursor-pointer ${
+                className={`rounded-md border px-2 py-1 font-mono text-[10px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   state.numProperties === p.val
-                    ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
-                    : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white'
+                    ? 'border-[#14532D] bg-[#14532D] text-white dark:border-[#22C55E] dark:bg-[#22C55E] dark:text-[#04140A]'
+                    : 'border-[#DCE3DF] bg-[#F7F9F8] text-[#4A5D55] hover:border-[#14532D]/40 hover:text-[#111C18] dark:border-[#293E35] dark:bg-[#14211C] dark:text-[#8DA398] dark:hover:border-[#4ADE80]/40 dark:hover:text-[#EDF3F0]'
                 }`}
               >
                 {p.label}
@@ -232,26 +248,26 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
           </div>
         </div>
 
-        {/* Optional Precision Override Toggle */}
-        <div className="border-t border-slate-700/60 pt-2.5">
-          <label className="flex items-center justify-between text-[11px] text-slate-200 cursor-pointer">
-            <span className="font-medium">I know my monthly bill (EGP)</span>
+        {/* Bill Override Toggle */}
+        <div className="border-t border-[#E6ECE9] pt-3 dark:border-[#1F3029]">
+          <label className="flex items-center justify-between text-[11.5px] text-[#2C3E36] cursor-pointer dark:text-[#B8C9C0]">
+            <span className="font-medium">Use known monthly bill (EGP)</span>
             <input
               type="checkbox"
               checked={state.useBillOverride}
               onChange={(e) =>
                 onChangeState({ ...state, useBillOverride: e.target.checked })
               }
-              className="h-3.5 w-3.5 accent-emerald-500 cursor-pointer"
+              className="h-3.5 w-3.5 accent-[#14532D] dark:accent-[#22C55E] cursor-pointer"
             />
           </label>
         </div>
 
         {state.useBillOverride ? (
-          <div className="space-y-2 rounded-lg border border-cyan-500/30 bg-cyan-500/8 p-2.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-300">Monthly Bill per Property</span>
-              <span className="font-mono tabular-nums font-bold text-white">
+          <div className="space-y-2.5 border-t border-[#E6ECE9] pt-3 dark:border-[#1F3029]">
+            <div className="flex items-center justify-between text-[11.5px]">
+              <span className="text-[#4A5D55] dark:text-[#B8C9C0]">Monthly Bill per Property</span>
+              <span className="font-mono tabular-nums font-semibold text-[#111C18] dark:text-[#EDF3F0]">
                 {state.monthlyBillEgp.toLocaleString()} EGP/mo
               </span>
             </div>
@@ -267,17 +283,20 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
               className="rp-slider w-full"
             />
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-[10px] text-slate-400">EgyptERA Tariff</span>
-              <div className="flex gap-1">
+              <span className="text-[10.5px] text-[#6B7D75] dark:text-[#8DA398] flex items-center">
+                <span>Electricity Rate</span>
+                <InfoTooltip term="egypteraCircular" size={11} />
+              </span>
+              <div className="flex gap-1.5">
                 {([2.74, 2.79] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => onChangeState({ ...state, overrideTariff: t })}
-                    className={`rounded border px-2 py-0.5 font-mono text-[9.5px] cursor-pointer ${
+                    className={`rounded-md border px-2 py-1 font-mono text-[10px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                       state.overrideTariff === t
-                        ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
-                        : 'border-slate-700 bg-slate-900 text-slate-400'
+                        ? 'border-[#14532D] bg-[#ECF4EF] text-[#14532D] dark:border-[#22C55E] dark:bg-[#132A1E] dark:text-[#4ADE80]'
+                        : 'border-[#DCE3DF] bg-[#F7F9F8] text-[#5B6E66] dark:border-[#293E35] dark:bg-[#14211C] dark:text-[#8DA398]'
                     }`}
                   >
                     {t === 2.74 ? 'Res. T7 (2.74)' : 'Comm. (2.79)'}
@@ -285,21 +304,22 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
                 ))}
               </div>
             </div>
-            <div className="font-mono text-[10px] text-cyan-300">
+            <div className="font-mono tabular-nums text-[10.5px] text-[#14532D] dark:text-[#4ADE80]">
               Converted: {demandPerHomeYr.toLocaleString()} kWh/yr per property
             </div>
           </div>
         ) : (
           <>
-            {/* 2. Residents per Property (N) */}
+            {/* Residents per Property */}
             <div>
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-slate-300 font-medium">
+              <div className="flex items-center justify-between text-[11.5px]">
+                <span className="font-medium text-[#3C4F47] dark:text-[#B8C9C0]">
                   Residents per Property{' '}
-                  <span className="font-mono text-[9.5px] text-emerald-400">(CAPMAS Avg: 4.18)</span>
+                  <span className="font-mono text-[10px] text-[#14532D] dark:text-[#4ADE80]">(CAPMAS: 4.18)</span>
                 </span>
-                <span className="font-mono tabular-nums font-bold text-white">
-                  {state.residentsPerProperty} {state.residentsPerProperty === 1 ? 'person' : 'people'}
+                <span className="font-mono tabular-nums font-semibold text-[#111C18] dark:text-[#EDF3F0]">
+                  {state.residentsPerProperty}{' '}
+                  {state.residentsPerProperty === 1 ? 'person' : 'people'}
                 </span>
               </div>
               <input
@@ -311,9 +331,9 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
                 onChange={(e) =>
                   onChangeState({ ...state, residentsPerProperty: Number(e.target.value) })
                 }
-                className="rp-slider mt-1.5 w-full"
+                className="rp-slider mt-2 w-full"
               />
-              <div className="mt-0.5 flex justify-between font-mono text-[9px] text-slate-500">
+              <div className="mt-1 flex justify-between font-mono text-[9.5px] text-[#7A8B84] dark:text-[#8DA398]">
                 <span>1</span>
                 <span>4 (Default)</span>
                 <span>7</span>
@@ -321,9 +341,9 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
               </div>
             </div>
 
-            {/* 3. Egyptian Consumption Tier Selector */}
-            <div className="space-y-1.5">
-              <div className="text-[10.5px] font-semibold text-slate-300">
+            {/* Egyptian Consumption Tier */}
+            <div className="space-y-1.5 border-t border-[#E6ECE9] pt-3 dark:border-[#1F3029]">
+              <div className="text-[11px] font-semibold text-[#3C4F47] dark:text-[#B8C9C0]">
                 Egyptian Consumption Tier
               </div>
               {EEHC_CAPMAS_TIERS.map((tier) => {
@@ -333,26 +353,26 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
                     key={tier.id}
                     type="button"
                     onClick={() => onChangeState({ ...state, tierId: tier.id })}
-                    className={`w-full rounded-lg border px-2.5 py-2 text-left transition-all cursor-pointer ${
+                    className={`w-full rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer ${
                       selected
-                        ? 'border-emerald-500/70 bg-emerald-500/12'
-                        : 'border-slate-700/70 bg-slate-900/60 hover:border-slate-600'
+                        ? 'border-[#14532D] bg-[#F3F8F5] dark:border-[#22C55E] dark:bg-[#132A1E]'
+                        : 'border-[#E6ECE9] bg-[#F7F9F8] hover:border-[#C7D3CD] dark:border-[#1F3029] dark:bg-[#14211C] dark:hover:border-[#293E35]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-white">
+                      <span className="text-[11.5px] font-semibold text-[#111C18] dark:text-[#EDF3F0]">
                         {tier.label}
                         {tier.recommended ? (
-                          <span className="ml-1.5 font-mono text-[9px] text-emerald-400">
-                            RECOMMENDED
+                          <span className="ml-1.5 font-mono text-[9.5px] font-medium text-[#14532D] dark:text-[#4ADE80]">
+                            · Recommended
                           </span>
                         ) : null}
                       </span>
-                      <span className="font-mono tabular-nums text-[10.5px] font-bold text-emerald-300 whitespace-nowrap">
+                      <span className="font-mono tabular-nums text-[10.5px] font-semibold text-[#14532D] whitespace-nowrap dark:text-[#4ADE80]">
                         {tier.kwhPerPersonYr.toLocaleString()} kWh/p/yr
                       </span>
                     </div>
-                    <div className="mt-0.5 text-[10px] text-slate-400">{tier.subtitle}</div>
+                    <div className="mt-0.5 text-[10.5px] text-[#5B6E66] dark:text-[#8DA398]">{tier.subtitle}</div>
                   </button>
                 );
               })}
@@ -361,15 +381,11 @@ export const OnboardingCoverageTab: React.FC<OnboardingCoverageTabProps> = ({
         )}
       </section>
 
-      {/* Official Government Benchmark Footnote */}
-      <div className="border-t border-slate-400/18 pt-2 text-[9.5px] leading-relaxed text-slate-400">
-        <span className="font-semibold text-slate-300">Official Benchmarks:</span> EEHC Annual Report
-        (2022/2023) residential sales <span className="font-mono text-slate-300">63,415 GWh/yr</span>{' '}
-        (~38–40% of grid; <span className="font-mono text-slate-300">604 kWh/person/yr</span> national
-        residential vs ~1,900–2,034 economy-wide); CAPMAS Census{' '}
-        <span className="font-mono text-slate-300">4.18 persons/household</span>; New Cairo compound
-        housing studies <span className="font-mono text-slate-300">113–114 kWh/m²/yr</span> (~2,000
-        kWh/person/yr, Tier 6–7).
+      {/* Official Benchmark Footnote */}
+      <div className="border-t border-[#E6ECE9] pt-2.5 text-[10px] leading-relaxed text-[#6B7D75] dark:border-[#1F3029] dark:text-[#8DA398]">
+        <span className="font-semibold text-[#3C4F47] dark:text-[#B8C9C0]">Reference Data:</span> Based on
+        official Egypt electricity statistics (604 kWh/person/yr national average), CAPMAS household size
+        (4.18 people/home), and New Cairo compound usage (~2,000 kWh/person/yr).
       </div>
     </div>
   );

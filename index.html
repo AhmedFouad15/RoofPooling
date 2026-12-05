@@ -1,17 +1,31 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" style="color-scheme: dark;">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roof Pooling — New Cairo 3D Solar & BESS Optimizer</title>
-  <meta name="description" content="3D geospatial optimization and Energy-as-a-Service (EaaS) interactive dashboard for rooftop solar pooling and shared LFP battery siting in New Cairo." />
-  <meta property="og:title" content="Roof Pooling — New Cairo 3D Solar & BESS Optimizer" />
-  <meta property="og:description" content="3D geospatial optimization and Energy-as-a-Service (EaaS) interactive dashboard for rooftop solar pooling and shared LFP battery siting in New Cairo." />
+  <title>SolPool — Urban Rooftop Solar Pooling &amp; Shared Battery Platform</title>
+  <link rel="icon" type="image/png" href="/assets/solpool-icon-transparent.png" />
+  <meta name="description" content="SolPool helps urban planners, compound managers, and solar EPCs identify high-yield rooftops, connect neighboring buildings, and plan shared liquid-cooled battery systems." />
+  <meta property="og:title" content="SolPool — Urban Rooftop Solar Pooling &amp; Shared Battery Platform" />
+  <meta property="og:description" content="SolPool helps urban planners, compound managers, and solar EPCs identify high-yield rooftops, connect neighboring buildings, and plan shared liquid-cooled battery systems." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 </head>
-<body class="bg-[#0B111B] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-100">
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased selection:bg-[#14532D]/15 selection:text-[#14532D] dark:selection:bg-[#22C55E]/25 dark:selection:text-[#86EFAC]">
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('solpool-theme-v2') === 'light') {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.style.colorScheme = 'light';
+        } else {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
+      } catch (e) {}
+    })();
+  </script>
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>

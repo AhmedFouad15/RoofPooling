@@ -1,23 +1,72 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --background: #f7f9f8;
+  --foreground: #111c18;
+  --card: #ffffff;
+  --card-subtle: #f7f9f8;
+  --muted: #f1f5f3;
+  --muted-foreground: #52645d;
+  --subtle-foreground: #64746e;
+  --border: #e2e8e5;
+  --border-strong: #d8e2dc;
+  --primary: #14532d;
+  --primary-hover: #166534;
+  --primary-soft: #ecf3ee;
+  --primary-foreground: #ffffff;
+  --accent-amber: #b45309;
+  --accent-blue: #1d4ed8;
+  --glass-bg: rgba(255, 255, 255, 0.94);
+  --slider-track: #dce5e0;
+  --slider-thumb-border: #ffffff;
+}
+
+.dark {
+  --background: #0a110e;
+  --foreground: #edf3f0;
+  --card: #101a16;
+  --card-subtle: #14211c;
+  --muted: #182620;
+  --muted-foreground: #9eb3a9;
+  --subtle-foreground: #7f968b;
+  --border: #1f3029;
+  --border-strong: #293e35;
+  --primary: #22c55e;
+  --primary-hover: #16a34a;
+  --primary-soft: #132a1e;
+  --primary-foreground: #05160c;
+  --accent-amber: #f59e0b;
+  --accent-blue: #60a5fa;
+  --glass-bg: rgba(16, 26, 22, 0.92);
+  --slider-track: #253830;
+  --slider-thumb-border: #0a110e;
 }
 
 @layer base {
   html,
   body,
   #root {
-    height: 100vh;
-    width: 100vw;
+    height: 100%;
+    width: 100%;
     margin: 0;
     padding: 0;
-    overflow: hidden;
-    background-color: #0b111b;
-    color: #f1f5f9;
+    background-color: var(--background);
+    color: var(--foreground);
     font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
   }
 }
 
@@ -25,27 +74,57 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom sleek range slider for BESS & Bill calculators */
+/* Bidirectional View Transitions API + 3-Layer Additive Alpha-Mask Wipe */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+html.venom-transition::view-transition-new(root) {
+  -webkit-mask-image:
+    var(--venom-mask-1),
+    var(--venom-mask-2),
+    radial-gradient(circle, #fff 56%, transparent 72%);
+  -webkit-mask-repeat: no-repeat, no-repeat, no-repeat;
+  -webkit-mask-composite: source-over, source-over;
+  mask-image:
+    var(--venom-mask-1),
+    var(--venom-mask-2),
+    radial-gradient(circle, #fff 56%, transparent 72%);
+  mask-repeat: no-repeat, no-repeat, no-repeat;
+  mask-composite: add, add;
+}
+
+/* Solpool refined range sliders */
 input[type="range"].rp-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 5px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.22);
+  background: var(--slider-track);
   outline: none;
 }
 
 input[type="range"].rp-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  background: #10b981;
-  border: 2px solid #0b111b;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35);
+  background: var(--primary);
+  border: 2px solid var(--slider-thumb-border);
+  box-shadow: 0 1px 4px rgba(17, 28, 24, 0.35);
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 input[type="range"].rp-slider::-webkit-slider-thumb:hover {
@@ -53,11 +132,11 @@ input[type="range"].rp-slider::-webkit-slider-thumb:hover {
 }
 
 input[type="range"].rp-slider-amber::-webkit-slider-thumb {
-  background: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+  background: var(--accent-amber);
+  box-shadow: 0 1px 4px rgba(180, 83, 9, 0.35);
 }
 
-/* Subtle custom scrollbars for sidebar tabs */
+/* Subtle architectural scrollbars */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -66,29 +145,64 @@ input[type="range"].rp-slider-amber::-webkit-slider-thumb {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: rgba(82, 100, 93, 0.24);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.4);
+  background: rgba(82, 100, 93, 0.44);
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(158, 179, 169, 0.22);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(158, 179, 169, 0.4);
 }
 
-/* MapLibre controls styling */
+/* MapLibre crisp light & dark controls styling */
 .maplibregl-ctrl-attrib {
-  background: rgba(11, 17, 27, 0.72) !important;
-  color: #94a3b8 !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: #52645d !important;
   font-size: 10px !important;
+  border-top-left-radius: 6px !important;
 }
 .maplibregl-ctrl-attrib a {
-  color: #cbd5e1 !important;
+  color: #14532d !important;
 }
 .maplibregl-ctrl-group {
-  background: rgba(15, 23, 36, 0.92) !important;
-  border: 1px solid rgba(148, 163, 184, 0.2) !important;
-  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.95) !important;
+  border: 1px solid #d8e1dc !important;
+  box-shadow: 0 2px 10px rgba(17, 28, 24, 0.08) !important;
+  border-radius: 8px !important;
+  overflow: hidden;
 }
 .maplibregl-ctrl-group button {
-  filter: invert(0.88);
+  color: #111c18 !important;
+}
+.maplibregl-ctrl-group button:hover {
+  background-color: #f1f5f3 !important;
+}
+
+.dark .maplibregl-ctrl-attrib {
+  background: rgba(16, 26, 22, 0.88) !important;
+  color: #9eb3a9 !important;
+}
+.dark .maplibregl-ctrl-attrib a {
+  color: #4ade80 !important;
+}
+.dark .maplibregl-ctrl-group {
+  background: rgba(16, 26, 22, 0.94) !important;
+  border: 1px solid #293e35 !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.42) !important;
+}
+.dark .maplibregl-ctrl-group button {
+  color: #edf3f0 !important;
+  border-color: #24372f !important;
+}
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.92) hue-rotate(120deg);
+}
+.dark .maplibregl-ctrl-group button:hover {
+  background-color: #1a2c24 !important;
 }
 
 /* Animated energy flow dash for How It Works SVG */
@@ -115,5 +229,19 @@ input[type="range"].rp-slider-amber::-webkit-slider-thumb {
   .rp-flow-line,
   .rp-flow-line-slow {
     animation: none;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111c18 !important;
   }
 }

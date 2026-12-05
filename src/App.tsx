@@ -1,23 +1,36 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
+import { useTheme } from './lib/themeContext';
+import { useAuth } from './lib/authContext';
 import { useGeospatialData } from './hooks/useGeospatialData';
-import { SpatialMap3D } from './components/SpatialMap3D';
-import { FloatingControlBar, type ScaleTabItem } from './components/FloatingControlBar';
-import { ExecutiveSidebar, type SidebarTabKey } from './components/sidebar/ExecutiveSidebar';
+import { LandingPage } from './components/LandingPage';
+import { AuthScreen } from './components/AuthScreen';
+import { OnboardingFlow } from './components/OnboardingFlow';
+import { TopNavBar, type WorkspaceSection } from './components/TopNavBar';
+import { LeftControlPanel, type ScaleItem } from './components/LeftControlPanel';
+import { RightInspectorPanel, type InspectorTabKey } from './components/RightInspectorPanel';
+import { SpatialMap3D, type BasemapMode, type MapColorMode } from './components/SpatialMap3D';
+import { SplitCompareView } from './components/SplitCompareView';
+import { HardwareWorkspaceView } from './components/HardwareWorkspaceView';
+import { AnalysisWorkspaceView } from './components/AnalysisWorkspaceView';
+import { ReportExportView } from './components/ReportExportView';
+import { SolpoolLogo } from './components/SolpoolLogo';
 import {
   computeAnnualDemandPerHome,
   type OnboardingState,
 } from './components/sidebar/OnboardingCoverageTab';
 import { HowItWorksModal } from './components/HowItWorksModal';
 import { RoleSelectionModal } from './components/RoleSelectionModal';
-import { CustomAreaAnalyzerDrawer } from './components/CustomAreaAnalyzerDrawer';
+import { VERIFIED_HARDWARE_PAYLOAD } from './data/verifiedRole2Data';
 import type {
   AnalysisConfig,
   BuildingFeature,
+  OptimizationStrategyKey,
   ScenarioData,
   SelectionToolMode,
   UserRole,
 } from './types/geospatial';
+import { resolveScenarioStrategy } from './utils/optimizationEngine';
 import {
   analyzeCustomSelection,
   autoSelectTopNRoofsUnder500Kw,
@@ -26,12 +39,32 @@ import {
   pointInPolygon,
 } from './utils/spatialAnalysis';
 
-const SCALE_LABELS: Record<string, string> = {
-  '1_house': '1. 1 House',
-  '3_houses': '2. 3 Houses',
-  '10_cluster': '3. 10 Buildings',
-  al_dyar_compound: '4. Al Dyar (493 kWp)',
-  district_heatmap: '5. District Heatmap',
+const SCALE_META: Record<string, { tier: string; title: string; subtitle: string }> = {
+  '1_house': {
+    tier: 'Single',
+    title: 'Single House',
+    subtitle: '1 villa · Individual PV baseline',
+  },
+  '3_houses': {
+    tier: 'Micro-Pool',
+    title: 'Micro-Pool (3 Villas)',
+    subtitle: '3 neighbors · Shared micro-hub',
+  },
+  '10_cluster': {
+    tier: 'Micro-Pool',
+    title: 'Block Cluster (10 Units)',
+    subtitle: '10 buildings · Street-level pool',
+  },
+  al_dyar_compound: {
+    tier: 'Compound',
+    title: 'Residential Compound',
+    subtitle: 'Al Dyar · 894 roofs · 493.2 kWp',
+  },
+  district_heatmap: {
+    tier: 'District',
+    title: 'District / City Scale',
+    subtitle: 'New Cairo · 1,491 roofs · 20.5 MWp',
+  },
 };
 
 const AL_DYAR_BOUNDS: [[number, number], [number, number]] = [
@@ -63,21 +96,57 @@ export function App() {
   } = useGeospatialData();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Role & Navigation State (Default: Solar EPC full access, Al Dyar Compound active)
+  // App Screen State: Landing -> Auth (Sign Up / Log In) -> First-Time Onboarding -> Workspace
+  const [appView, setAppView] = useState<'landing' | 'auth' | 'onboarding' | 'workspace'>('landing');
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>('map');
+  const { user, profile, updateSavedRole, signOutUser } = useAuth();
+
+  // Independently Collapsible Left & Right Panels (open on desktop, collapsed on narrow screens)
+  const [leftCollapsed, setLeftCollapsed] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth < 1024
+  );
+  const [rightCollapsed, setRightCollapsed] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth < 1200
+  );
+
+  // Role & Scenario State
   const [activeRole, setActiveRole] = useState<UserRole>('solar_company');
   const [roleModalOpen, setRoleModalOpen] = useState<boolean>(false);
   const [activeScaleKey, setActiveScaleKey] = useState<string>('al_dyar_compound');
-  const [activeTab, setActiveTab] = useState<SidebarTabKey>('overview');
+  const [activeStrategy, setActiveStrategy] = useState<OptimizationStrategyKey>('balanced_pareto');
+  const [activeTab, setActiveTab] = useState<InspectorTabKey>('overview');
   const [cameraCounter, setCameraCounter] = useState<number>(0);
 
-  // Map Visual Toggles
-  const [showSatellite, setShowSatellite] = useState<boolean>(false);
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+
+  // Map Visual Controls
+  const [basemapMode, setBasemapMode] = useState<BasemapMode>(() =>
+    theme === 'dark' ? 'dark' : 'light'
+  );
+  const [is3DView, setIs3DView] = useState<boolean>(true);
+  const [colorMode, setColorMode] = useState<MapColorMode>('network');
   const [showArcs, setShowArcs] = useState<boolean>(true);
   const [howItWorksOpen, setHowItWorksOpen] = useState<boolean>(false);
   const [pinnedBuilding, setPinnedBuilding] = useState<BuildingFeature | null>(null);
   const [compoundRoleFilter, setCompoundRoleFilter] = useState<string>('all');
 
-  // EEHC / CAPMAS Resident Onboarding State
+  // Keep map basemap synced when switching Light <-> Dark (preserving Satellite if explicitly chosen)
+  useEffect(() => {
+    setBasemapMode((prev) => {
+      if (prev === 'satellite') return prev;
+      return theme === 'dark' ? 'dark' : 'light';
+    });
+  }, [theme]);
+
+  // Sync saved user role preference from Firestore profile
+  useEffect(() => {
+    if (profile?.role) {
+      setActiveRole(profile.role);
+    }
+  }, [profile?.role]);
+
+  // EEHC / CAPMAS Coverage State
   const [onboardingState, setOnboardingState] = useState<OnboardingState>({
     numProperties: 90,
     residentsPerProperty: 4,
@@ -87,8 +156,9 @@ export function App() {
     overrideTariff: 2.79,
   });
 
-  // Solar EPC Custom Area Selection & Analysis State
-  const [analyzerOpen, setAnalyzerOpen] = useState<boolean>(false);
+  // Energy Pool Builder & Custom Site Analysis State
+  const [poolName, setPoolName] = useState<string>('Al Dyar North Pool');
+  const [poolToolsOpen, setPoolToolsOpen] = useState<boolean>(false);
   const [selectionMode, setSelectionMode] = useState<SelectionToolMode>('inspect');
   const [radiusCenter, setRadiusCenter] = useState<[number, number] | null>(null);
   const [radiusMeters, setRadiusMeters] = useState<number>(160);
@@ -103,7 +173,6 @@ export function App() {
     capAt500Kw: false,
   });
 
-  // Build scenarios map from live /data/scenarios.json
   const scenarioMap = useMemo(() => {
     const map = new Map<string, ScenarioData>();
     if (!scenariosData) return map;
@@ -113,36 +182,37 @@ export function App() {
     return map;
   }, [scenariosData]);
 
-  // Determine available & locked scale tabs per Role (aligned with RoleSelectionModal)
-  const scaleTabs = useMemo<ScaleTabItem[]>(() => {
+  // Role-scoped scale access
+  const scaleItems = useMemo<ScaleItem[]>(() => {
     if (!scenariosData) return [];
-    const baseKeys = scenariosData.scenarios.map((s) => s.key);
-
-    if (activeRole === 'compound_rep') {
-      return baseKeys.map((key) => ({
-        key,
-        label: SCALE_LABELS[key] || key,
-        locked: key !== 'al_dyar_compound',
-      }));
-    }
-
-    if (activeRole === 'developer') {
-      return baseKeys.map((key) => ({
-        key,
-        label: SCALE_LABELS[key] || key,
-        locked: !DEVELOPER_ALLOWED_SCALES.has(key),
-      }));
-    }
-
-    // Solar Company: Full unrestricted access to all 5 scales
-    return baseKeys.map((key) => ({
-      key,
-      label: SCALE_LABELS[key] || key,
-      locked: false,
-    }));
+    return scenariosData.scenarios.map((s) => {
+      const meta = SCALE_META[s.key] || {
+        tier: s.scale_tag,
+        title: s.title,
+        subtitle: s.subtitle,
+      };
+      const locked =
+        activeRole === 'compound_rep'
+          ? s.key !== 'al_dyar_compound'
+          : activeRole === 'developer'
+          ? !DEVELOPER_ALLOWED_SCALES.has(s.key)
+          : false;
+      return {
+        key: s.key,
+        tier: meta.tier,
+        title: meta.title,
+        subtitle: meta.subtitle,
+        locked,
+      };
+    });
   }, [scenariosData, activeRole]);
 
-  const activeScenario = useMemo<ScenarioData | null>(() => {
+  const allowedScaleKeys = useMemo(
+    () => new Set(scaleItems.filter((item) => !item.locked).map((item) => item.key)),
+    [scaleItems]
+  );
+
+  const rawActiveScenario = useMemo<ScenarioData | null>(() => {
     if (!scenariosData) return null;
     return (
       scenarioMap.get(activeScaleKey) ||
@@ -151,6 +221,11 @@ export function App() {
       null
     );
   }, [scenariosData, scenarioMap, activeScaleKey]);
+
+  const activeScenario = useMemo<ScenarioData | null>(() => {
+    if (!rawActiveScenario) return null;
+    return resolveScenarioStrategy(rawActiveScenario, activeStrategy, analyticsData);
+  }, [rawActiveScenario, activeStrategy, analyticsData]);
 
   const maxProperties = useMemo(() => {
     const total = activeScenario?.kpis.buildings_total ?? 894;
@@ -188,13 +263,13 @@ export function App() {
       setPinnedBuilding(null);
       clearCustomSelection();
       setCompoundRoleFilter('all');
-
-      if (nextRole !== 'solar_company') {
-        setAnalyzerOpen(false);
-        setSelectionMode('inspect');
+      if (user) {
+        void updateSavedRole(nextRole).catch(() => {});
       }
 
       if (nextRole === 'compound_rep') {
+        setPoolToolsOpen(false);
+        setSelectionMode('inspect');
         setActiveScaleKey('al_dyar_compound');
         setCameraCounter((c) => c + 1);
       } else if (nextRole === 'developer') {
@@ -204,25 +279,21 @@ export function App() {
         }
       }
     },
-    [activeScaleKey, clearCustomSelection]
+    [activeScaleKey, clearCustomSelection, updateSavedRole, user]
   );
 
-  const handleToggleAnalyzer = useCallback(() => {
-    setAnalyzerOpen((prev) => {
+  const handleTogglePoolTools = useCallback(() => {
+    setPoolToolsOpen((prev) => {
       const next = !prev;
       if (next) {
-        if (activeScaleKey === '1_house' || activeScaleKey === '3_houses') {
-          setActiveScaleKey('district_heatmap');
-          setCameraCounter((c) => c + 1);
-        }
-        setSelectionMode('radius');
+        setSelectionMode('multipick');
       } else {
         setSelectionMode('inspect');
         clearCustomSelection();
       }
       return next;
     });
-  }, [activeScaleKey, clearCustomSelection]);
+  }, [clearCustomSelection]);
 
   const handleAutoSelectTop500Kw = useCallback(() => {
     if (!activeScenario) return;
@@ -230,6 +301,7 @@ export function App() {
     setRadiusCenter(null);
     setPolygonVertices([]);
     setPolygonClosed(false);
+    setPoolToolsOpen(true);
     setSelectionMode('multipick');
     setPickedIds(new Set(ids));
   }, [activeScenario, analysisConfig]);
@@ -250,9 +322,16 @@ export function App() {
     [selectionMode, polygonClosed]
   );
 
+  const handlePinBuilding = useCallback((feature: BuildingFeature | null) => {
+    setPinnedBuilding(feature);
+    if (feature) {
+      setRightCollapsed(false);
+    }
+  }, []);
+
   const handleBuildingClick = useCallback(
     (feature: BuildingFeature) => {
-      if (selectionMode === 'multipick') {
+      if (poolToolsOpen && selectionMode === 'multipick') {
         setPickedIds((prev) => {
           const next = new Set(prev);
           if (next.has(feature.properties.id)) {
@@ -264,12 +343,45 @@ export function App() {
         });
       }
     },
-    [selectionMode]
+    [poolToolsOpen, selectionMode]
   );
 
-  // Compute captured buildings for Solar EPC Custom Area Analyzer
+  const handleTogglePinnedInPool = useCallback(
+    (feature: BuildingFeature) => {
+      if (!poolToolsOpen) {
+        setPoolToolsOpen(true);
+        setSelectionMode('multipick');
+        setRadiusCenter(null);
+        setPolygonVertices([]);
+        setPolygonClosed(false);
+      } else if (selectionMode !== 'multipick') {
+        setSelectionMode('multipick');
+      }
+
+      setPickedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(feature.properties.id)) {
+          next.delete(feature.properties.id);
+        } else {
+          next.add(feature.properties.id);
+        }
+        return next;
+      });
+    },
+    [poolToolsOpen, selectionMode]
+  );
+
+  const handleRemoveCapturedBuilding = useCallback((id: number) => {
+    setPickedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+
+  // Captured buildings for custom Energy Pool Builder
   const capturedFeatures = useMemo<BuildingFeature[]>(() => {
-    if (!activeScenario || !analyzerOpen) return [];
+    if (!activeScenario || !poolToolsOpen) return [];
     const features = activeScenario.geojson.features;
 
     if (selectionMode === 'radius' && radiusCenter) {
@@ -289,7 +401,7 @@ export function App() {
     return [];
   }, [
     activeScenario,
-    analyzerOpen,
+    poolToolsOpen,
     selectionMode,
     radiusCenter,
     radiusMeters,
@@ -309,20 +421,26 @@ export function App() {
     [capturedFeatures, analysisConfig, activeScenario]
   );
 
-  const hasActiveCustomSelection = analyzerOpen && capturedFeatures.length > 0;
+  const hasActiveCustomSelection = poolToolsOpen && capturedFeatures.length > 0;
 
-  // Dynamic live solar supply powering OnboardingCoverageTab across all 3 roles & custom EPC selections
+  // Dynamic live solar supply across all roles & custom pools
   const { availableSolarKwh, availableSolarSourceLabel } = useMemo(() => {
     if (hasActiveCustomSelection && customAnalysis.annualYieldKwh > 0) {
       return {
         availableSolarKwh: customAnalysis.annualYieldKwh,
-        availableSolarSourceLabel: `Custom EPC Pool (${customAnalysis.selectedHosts.length} hosts · ${customAnalysis.totalSolarKwp.toFixed(1)} kWp)`,
+        availableSolarSourceLabel: `${poolName || 'Custom Pool'} (${customAnalysis.selectedHosts.length} hosts · ${customAnalysis.totalSolarKwp.toFixed(1)} kWp)`,
       };
     }
     if (!activeScenario) {
       return {
         availableSolarKwh: 925525,
         availableSolarSourceLabel: 'Al Dyar Compact Pool (26 hosts · 493.2 kWp)',
+      };
+    }
+    if (activeScenario.numericMetrics?.annualYieldKwh) {
+      return {
+        availableSolarKwh: activeScenario.numericMetrics.annualYieldKwh,
+        availableSolarSourceLabel: `${activeScenario.title} — ${activeScenario.activeStrategy?.shortLabel || 'Balanced'} (${activeScenario.kpis.pooled_hosts} hosts · ${activeScenario.kpis.solar_kwp})`,
       };
     }
     if (activeScenario.key === 'al_dyar_compound') {
@@ -345,9 +463,8 @@ export function App() {
       availableSolarKwh: Math.max(1, sumKwh),
       availableSolarSourceLabel: `${activeScenario.title} (${activeScenario.kpis.solar_kwp})`,
     };
-  }, [hasActiveCustomSelection, customAnalysis, activeScenario, analyticsData, role2Summary]);
+  }, [hasActiveCustomSelection, customAnalysis, poolName, activeScenario, analyticsData, role2Summary]);
 
-  // Summary for Solar EPC Site Audit JSON export
   const onboardingSummary = useMemo(() => {
     const demandPerHome = computeAnnualDemandPerHome(onboardingState);
     const annualDemandKwh = Math.max(1, onboardingState.numProperties * demandPerHome);
@@ -382,6 +499,45 @@ export function App() {
     return null;
   }, [activeRole]);
 
+  const liveHardware = role2Hardware ?? VERIFIED_HARDWARE_PAYLOAD;
+  const liveMaxVdrop =
+    activeScenario?.numericMetrics?.maxVdropPct ??
+    analyticsData?.cableAudit?.sites?.al_dyar_compound?.cable_audit?.max_vdrop_pct ??
+    role2Summary?.al_dyar_recommended_design?.cable_audit.max_vdrop_pct ??
+    2.46;
+
+  const canEditPool = activeRole === 'solar_company' || activeRole === 'developer';
+  const isPinnedInPool = pinnedBuilding ? pickedIds.has(pinnedBuilding.properties.id) : false;
+
+  const handleExploreClick = () => {
+    if (!user) {
+      setAppView('auth');
+      return;
+    }
+    if (profile && !profile.onboardingCompleted) {
+      setAppView('onboarding');
+      return;
+    }
+    setActiveSection('map');
+    setAppView('workspace');
+  };
+
+  const handleEnterDemo = () => {
+    setActiveScaleKey('al_dyar_compound');
+    setActiveSection('map');
+    setActiveTab('overview');
+    setShowArcs(true);
+    setColorMode('network');
+    setIs3DView(true);
+    setAppView('workspace');
+    setCameraCounter((c) => c + 1);
+  };
+
+  const handleSignOut = async () => {
+    await signOutUser();
+    setAppView('landing');
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -389,26 +545,80 @@ export function App() {
     }
   };
 
+  // Welcome Landing Page + Right-to-Left Sliding Sign-Up Screen
+  if (appView === 'landing' || appView === 'auth') {
+    const authOpen = appView === 'auth';
+    return (
+      <div className="relative min-h-screen w-full overflow-hidden bg-[#050A08]">
+        <div
+          aria-hidden={authOpen}
+          className={`min-h-screen w-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            authOpen
+              ? 'pointer-events-none -translate-x-8 scale-[0.985] opacity-55'
+              : 'translate-x-0 scale-100 opacity-100'
+          }`}
+        >
+          <LandingPage
+            onExplore={handleExploreClick}
+            onViewDemo={handleEnterDemo}
+            onOpenHowItWorks={() => setHowItWorksOpen(true)}
+          />
+        </div>
+
+        <div
+          aria-hidden={!authOpen}
+          className={`fixed inset-0 z-40 overflow-y-auto transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none will-change-transform ${
+            authOpen
+              ? 'translate-x-0 pointer-events-auto shadow-2xl shadow-black/50'
+              : 'translate-x-full pointer-events-none'
+          }`}
+        >
+          <AuthScreen
+            onBack={() => setAppView('landing')}
+            onAuthenticated={(needsOnboarding) => {
+              if (needsOnboarding) {
+                setAppView('onboarding');
+              } else {
+                setActiveSection('map');
+                setAppView('workspace');
+              }
+            }}
+          />
+        </div>
+
+        <HowItWorksModal open={howItWorksOpen} onClose={() => setHowItWorksOpen(false)} />
+      </div>
+    );
+  }
+
+  // First-Time Onboarding Flow (~2 min, under 3 min max)
+  if (appView === 'onboarding') {
+    return (
+      <OnboardingFlow
+        initialStep={profile?.onboardingStep ?? 0}
+        initialRole={profile?.role ?? activeRole}
+        onFinish={(chosenRole, startSection) => {
+          handleChangeRole(chosenRole);
+          setActiveSection(startSection);
+          setAppView('workspace');
+        }}
+      />
+    );
+  }
+
+  // Solpool Loading State
   if (loading) {
     return (
-      <div className="relative flex h-screen w-screen items-center justify-center overflow-hidden bg-[#0B111B] text-slate-200">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),transparent_45%),radial-gradient(ellipse_at_bottom_right,rgba(245,158,11,0.08),transparent_40%)]" />
-        <div className="pointer-events-none absolute inset-0 opacity-[0.08]" style={{ backgroundImage: 'linear-gradient(rgba(148,163,184,0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.35) 1px, transparent 1px)', backgroundSize: '44px 44px' }} />
-        <div className="relative flex flex-col items-center gap-4 rounded-2xl border border-slate-700/60 bg-[#0F1724]/90 px-10 py-8 shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl">
-          <div className="flex items-center gap-3">
-            <div className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10">
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
-            </div>
-            <div>
-              <div className="text-[15px] font-extrabold tracking-[0.04em] text-white">ROOF POOLING</div>
-              <div className="text-[10px] font-semibold tracking-[0.14em] text-emerald-400 uppercase">New Cairo · Role 2 Engine</div>
-            </div>
-          </div>
-          <div className="h-px w-full bg-gradient-to-r from-transparent via-slate-600/70 to-transparent" />
+      <div className="flex h-screen w-screen items-center justify-center bg-[#F7F9F8] px-6 text-[#111C18] dark:bg-[#0A110E] dark:text-[#EDF3F0]">
+        <div className="flex flex-col items-center gap-4 rounded-2xl border border-[#DCE3DF] bg-white px-10 py-8 shadow-sm dark:border-[#1F3029] dark:bg-[#101A16]">
+          <SolpoolLogo variant={isDark ? 'light' : 'dark'} size="md" />
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#14532D] border-t-transparent dark:border-[#4ADE80] dark:border-t-transparent" />
           <div className="text-center">
-            <div className="text-sm font-semibold text-slate-100">Loading 3D geospatial workspace</div>
-            <div className="mt-1 font-mono text-[10.5px] tracking-wide text-slate-400">
-              GlobalBuildingAtlas LoD1 · PVGIS v5.3 SARAH3 · 8,760h LFP dispatch
+            <div className="text-sm font-semibold text-[#111C18] dark:text-[#EDF3F0]">
+              Preparing 3D solar workspace
+            </div>
+            <div className="mt-1 font-mono text-[11px] text-[#64746E] dark:text-[#7F968B]">
+              GlobalBuildingAtlas LoD1 · PVGIS v5.3 · Shared LFP Engine
             </div>
           </div>
         </div>
@@ -416,15 +626,21 @@ export function App() {
     );
   }
 
+  // Fallback File Upload State
   if (error || !scenariosData || !activeScenario) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#0B111B] p-6 text-slate-200">
-        <div className="max-w-md rounded-xl border border-slate-800 bg-[#0F1724] p-6 text-center">
-          <div className="text-sm font-bold text-white">Geospatial Scenario File Required</div>
-          <p className="mt-2 text-xs leading-relaxed text-slate-400">
+      <div className="flex h-screen w-screen items-center justify-center bg-[#F7F9F8] p-6 text-[#111C18] dark:bg-[#0A110E] dark:text-[#EDF3F0]">
+        <div className="max-w-md rounded-2xl border border-[#DCE3DF] bg-white p-7 text-center shadow-sm dark:border-[#1F3029] dark:bg-[#101A16]">
+          <div className="flex justify-center">
+            <SolpoolLogo variant={isDark ? 'light' : 'dark'} size="md" />
+          </div>
+          <div className="mt-4 text-sm font-bold text-[#111C18] dark:text-[#EDF3F0]">
+            Geospatial Scenario File Required
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-[#52645D] dark:text-[#9EB3A9]">
             {error || 'Could not locate /data/scenarios.json.'} Upload a verified{' '}
-            <span className="font-mono text-slate-200">scenarios.json</span> dataset below to launch
-            the 3D New Cairo dashboard.
+            <span className="font-mono text-[#111C18] dark:text-[#EDF3F0]">scenarios.json</span> dataset below to launch
+            Solpool.
           </p>
           <input
             ref={fileInputRef}
@@ -436,7 +652,7 @@ export function App() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166534] cursor-pointer dark:bg-[#22C55E] dark:text-[#04140A] dark:hover:bg-[#4ADE80]"
           >
             <Upload className="h-3.5 w-3.5" />
             <span>Load scenarios.json</span>
@@ -447,109 +663,193 @@ export function App() {
   }
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#0B111B]">
-      {/* Full-Viewport 3D MapLibre + Deck.gl Canvas */}
-      <SpatialMap3D
-        scenarioKey={activeScenario.key}
-        geojson={activeScenario.geojson}
-        roads={activeScenario.roads}
-        arcs={activeScenario.arcs}
-        bess={activeScenario.bess}
-        camera={activeScenario.camera}
-        cameraTrigger={`${activeScenario.key}-${cameraCounter}`}
-        showSatellite={showSatellite}
-        showArcs={showArcs}
-        maxBounds={roleMaxBounds}
-        roleFilter={activeRole === 'compound_rep' ? compoundRoleFilter : null}
-        pinnedBuilding={pinnedBuilding}
-        onPinBuilding={setPinnedBuilding}
-        selectionMode={analyzerOpen ? selectionMode : 'inspect'}
-        customHostIds={customHostIds}
-        customOfftakerIds={customOfftakerIds}
-        customShadedIds={customShadedIds}
-        hasActiveCustomSelection={hasActiveCustomSelection}
-        radiusCenter={radiusCenter}
-        radiusMeters={radiusMeters}
-        polygonVertices={polygonVertices}
-        polygonClosed={polygonClosed}
-        customBessHub={customAnalysis.bessHub}
-        customArcs={customAnalysis.arcs}
-        onBuildingClick={handleBuildingClick}
-        onMapClick={handleMapClick}
-      />
-
-      {/* Top Floating Executive Control Bar (Left of Right Sidebar) */}
-      <FloatingControlBar
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#F7F9F8] text-[#111C18] dark:bg-[#0A110E] dark:text-[#EDF3F0]">
+      {/* Clean Single-Row Top Navigation Bar */}
+      <TopNavBar
+        activeSection={activeSection}
+        onChangeSection={setActiveSection}
+        onReturnHome={() => setAppView('landing')}
         activeRole={activeRole}
         onOpenRoleModal={() => setRoleModalOpen(true)}
-        scales={scaleTabs}
-        activeScaleKey={activeScenario.key}
-        onSelectScale={handleSelectScale}
-        showSatellite={showSatellite}
-        onToggleSatellite={() => setShowSatellite((s) => !s)}
-        showArcs={showArcs}
-        onToggleArcs={() => setShowArcs((a) => !a)}
         onOpenHowItWorks={() => setHowItWorksOpen(true)}
-        analyzerOpen={analyzerOpen}
-        onToggleAnalyzer={handleToggleAnalyzer}
-        compoundRoleFilter={compoundRoleFilter}
-        onChangeCompoundRoleFilter={setCompoundRoleFilter}
+        userName={profile?.displayName ?? user?.displayName ?? null}
+        onOpenAuth={() => setAppView('auth')}
+        onSignOut={handleSignOut}
       />
 
-      {/* Optional Solar EPC Custom Area Analyzer Drawer */}
-      <CustomAreaAnalyzerDrawer
-        open={analyzerOpen && activeRole === 'solar_company'}
-        onClose={() => {
-          setAnalyzerOpen(false);
-          setSelectionMode('inspect');
-          clearCustomSelection();
-        }}
-        selectionMode={selectionMode}
-        onChangeSelectionMode={(m) => {
-          clearCustomSelection();
-          setSelectionMode(m);
-        }}
-        radiusMeters={radiusMeters}
-        onChangeRadiusMeters={setRadiusMeters}
-        polygonVertexCount={polygonVertices.length}
-        polygonClosed={polygonClosed}
-        onClosePolygon={() => setPolygonClosed(true)}
-        onClearSelection={clearCustomSelection}
-        onAutoSelectTop500Kw={handleAutoSelectTop500Kw}
-        config={analysisConfig}
-        onChangeConfig={setAnalysisConfig}
-        analysis={customAnalysis}
-        onboardingSummary={onboardingSummary}
-      />
+      {/* Main Workspace Area */}
+      <main className="relative flex flex-1 overflow-hidden">
+        {activeSection === 'map' && (
+          <>
+            {/* Independently Collapsible Left Planning Panel */}
+            <LeftControlPanel
+              collapsed={leftCollapsed}
+              onToggleCollapse={() => setLeftCollapsed((c) => !c)}
+              activeRole={activeRole}
+              scales={scaleItems}
+              activeScaleKey={activeScenario.key}
+              onSelectScale={handleSelectScale}
+              activeStrategy={activeStrategy}
+              onChangeStrategy={setActiveStrategy}
+              compoundRoleFilter={compoundRoleFilter}
+              onChangeCompoundRoleFilter={setCompoundRoleFilter}
+              poolName={poolName}
+              onChangePoolName={setPoolName}
+              poolToolsOpen={poolToolsOpen}
+              onTogglePoolTools={handleTogglePoolTools}
+              selectionMode={selectionMode}
+              onChangeSelectionMode={(m) => {
+                clearCustomSelection();
+                setSelectionMode(m);
+              }}
+              radiusMeters={radiusMeters}
+              onChangeRadiusMeters={setRadiusMeters}
+              polygonVertexCount={polygonVertices.length}
+              polygonClosed={polygonClosed}
+              onClosePolygon={() => setPolygonClosed(true)}
+              onClearSelection={clearCustomSelection}
+              onAutoSelectTop500Kw={handleAutoSelectTop500Kw}
+              capturedFeatures={capturedFeatures}
+              onRemoveCapturedBuilding={handleRemoveCapturedBuilding}
+              config={analysisConfig}
+              onChangeConfig={setAnalysisConfig}
+              customAnalysis={customAnalysis}
+              onProceedToAnalysis={() => setActiveSection('analysis')}
+              onboardingSummary={onboardingSummary}
+            />
 
-      {/* Executive 400px Right Sidebar with 6 Tabs (incl. Onboarding & Hardware BOM) */}
-      <ExecutiveSidebar
-        scenario={activeScenario}
-        metadata={scenariosData.metadata}
-        analyticsData={analyticsData}
-        activeTab={activeTab}
-        onChangeTab={setActiveTab}
-        activeRole={activeRole}
-        role2Summary={role2Summary}
-        role2Hardware={role2Hardware}
-        onboardingState={onboardingState}
-        onChangeOnboardingState={setOnboardingState}
-        availableSolarKwh={availableSolarKwh}
-        availableSolarSourceLabel={availableSolarSourceLabel}
-        maxProperties={maxProperties}
-      />
+            {/* Primary Center Interactive 3D Map */}
+            <div className="relative flex-1 min-w-0 h-full">
+              <SpatialMap3D
+                scenarioKey={activeScenario.key}
+                geojson={activeScenario.geojson}
+                roads={activeScenario.roads}
+                arcs={activeScenario.arcs}
+                bess={activeScenario.bess}
+                camera={activeScenario.camera}
+                cameraTrigger={`${activeScenario.key}-${cameraCounter}`}
+                basemapMode={basemapMode}
+                onChangeBasemapMode={setBasemapMode}
+                is3DView={is3DView}
+                onToggle3DView={() => setIs3DView((v) => !v)}
+                colorMode={colorMode}
+                onChangeColorMode={setColorMode}
+                showArcs={showArcs}
+                onToggleArcs={() => setShowArcs((a) => !a)}
+                onResetView={() => setCameraCounter((c) => c + 1)}
+                maxBounds={roleMaxBounds}
+                roleFilter={activeRole === 'compound_rep' ? compoundRoleFilter : null}
+                pinnedBuilding={pinnedBuilding}
+                onPinBuilding={handlePinBuilding}
+                selectionMode={poolToolsOpen ? selectionMode : 'inspect'}
+                customHostIds={customHostIds}
+                customOfftakerIds={customOfftakerIds}
+                customShadedIds={customShadedIds}
+                hasActiveCustomSelection={hasActiveCustomSelection}
+                radiusCenter={radiusCenter}
+                radiusMeters={radiusMeters}
+                polygonVertices={polygonVertices}
+                polygonClosed={polygonClosed}
+                customBessHub={customAnalysis.bessHub}
+                customArcs={customAnalysis.arcs}
+                onBuildingClick={handleBuildingClick}
+                onMapClick={handleMapClick}
+              />
+            </div>
 
-      {/* 3-Role Workspace Access Portal Modal */}
+            {/* Independently Collapsible Right Building & Analysis Inspector */}
+            <RightInspectorPanel
+              collapsed={rightCollapsed}
+              onToggleCollapse={() => setRightCollapsed((c) => !c)}
+              scenario={activeScenario}
+              metadata={scenariosData.metadata}
+              analyticsData={analyticsData}
+              role2Summary={role2Summary}
+              role2Hardware={role2Hardware}
+              activeTab={activeTab}
+              onChangeTab={setActiveTab}
+              activeRole={activeRole}
+              pinnedBuilding={pinnedBuilding}
+              onClearPinnedBuilding={() => setPinnedBuilding(null)}
+              canEditPool={canEditPool}
+              isPinnedInPool={isPinnedInPool}
+              onTogglePinnedInPool={handleTogglePinnedInPool}
+              onboardingState={onboardingState}
+              onChangeOnboardingState={setOnboardingState}
+              availableSolarKwh={availableSolarKwh}
+              availableSolarSourceLabel={availableSolarSourceLabel}
+              maxProperties={maxProperties}
+            />
+          </>
+        )}
+
+        {activeSection === 'split' && (
+          <SplitCompareView
+            scenarios={scenariosData.scenarios}
+            allowedKeys={allowedScaleKeys}
+            initialScaleKey={activeScenario.key}
+            analyticsData={analyticsData}
+            basemapMode={basemapMode}
+            onChangeBasemapMode={setBasemapMode}
+            is3DView={is3DView}
+            onToggle3DView={() => setIs3DView((v) => !v)}
+            showArcs={showArcs}
+            onToggleArcs={() => setShowArcs((a) => !a)}
+            maxBounds={roleMaxBounds}
+            onReturnToMap={() => setActiveSection('map')}
+          />
+        )}
+
+        {activeSection === 'hardware' && (
+          <HardwareWorkspaceView
+            hardware={liveHardware}
+            scenarioKey={activeScenario.key}
+            maxVdropPct={liveMaxVdrop}
+          />
+        )}
+
+        {activeSection === 'analysis' && (
+          <AnalysisWorkspaceView
+            scenario={activeScenario}
+            metadata={scenariosData.metadata}
+            analyticsData={analyticsData}
+            activeRole={activeRole}
+            poolName={poolName}
+            hasActiveCustomSelection={hasActiveCustomSelection}
+            customAnalysis={customAnalysis}
+            onboardingState={onboardingState}
+            onChangeOnboardingState={setOnboardingState}
+            availableSolarKwh={availableSolarKwh}
+            availableSolarSourceLabel={availableSolarSourceLabel}
+            maxProperties={maxProperties}
+          />
+        )}
+
+        {activeSection === 'report' && (
+          <ReportExportView
+            scenario={activeScenario}
+            metadata={scenariosData.metadata}
+            hardware={liveHardware}
+            activeRole={activeRole}
+            poolName={poolName}
+            hasActiveCustomSelection={hasActiveCustomSelection}
+            customAnalysis={customAnalysis}
+            onboardingState={onboardingState}
+            availableSolarKwh={availableSolarKwh}
+            onReturnToMap={() => setActiveSection('map')}
+          />
+        )}
+      </main>
+
+      {/* Modals */}
       <RoleSelectionModal
         open={roleModalOpen}
         activeRole={activeRole}
         onSelectRole={handleChangeRole}
         onClose={() => setRoleModalOpen(false)}
       />
-
-      {/* Animated SVG "How It Works" Modal */}
       <HowItWorksModal open={howItWorksOpen} onClose={() => setHowItWorksOpen(false)} />
-    </main>
+    </div>
   );
 }
 

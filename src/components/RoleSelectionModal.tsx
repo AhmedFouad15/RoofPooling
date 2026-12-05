@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
 import { Building2, Check, Compass, Lock, ShieldCheck, X } from 'lucide-react';
+import { InfoTooltip } from './InfoTooltip';
+import type { GlossaryKey } from '../data/glossary';
 import type { UserRole } from '../types/geospatial';
 
 interface RoleSelectionModalProps {
@@ -12,12 +14,10 @@ interface RoleSelectionModalProps {
 interface RoleCardSpec {
   role: UserRole;
   title: string;
+  glossaryTerm?: GlossaryKey;
   subtitle: string;
-  scopeBadge: string;
+  scopeNote: string;
   locked: boolean;
-  accentBorder: string;
-  accentText: string;
-  accentBg: string;
   icon: React.FC<{ className?: string }>;
   capabilities: string[];
   cta: string;
@@ -26,57 +26,50 @@ interface RoleCardSpec {
 const ROLE_CARDS: RoleCardSpec[] = [
   {
     role: 'compound_rep',
-    title: 'Compound Representative (HOA)',
-    subtitle: 'Single-Compound Operations & Resident Onboarding',
-    scopeBadge: 'Scope: Al Dyar Compound Only (HOA Verified)',
+    title: 'Compound Manager (HOA)',
+    glossaryTerm: 'hoa',
+    subtitle: 'Manage one compound & resident sign-ups',
+    scopeNote: 'Access: Al Dyar Compound only',
     locked: true,
-    accentBorder: 'border-blue-500/40 hover:border-blue-400',
-    accentText: 'text-blue-400',
-    accentBg: 'bg-blue-500/10',
     icon: Building2,
     capabilities: [
-      'Locked to Al Dyar Compound (894 GBA roofs · 26 hosts · 493.2 kWp)',
-      'EEHC / CAPMAS Resident Onboarding & Coverage Calculator',
-      'Shared LFP Battery Hub Safety & Law 119/2008 Ch. 4 Audit',
-      '24-Hour Water-Filling Peak Shaving Preview (Jul vs Dec 21)',
+      'View Al Dyar Compound (894 roofs · 26 solar roofs · 493.2 kWp)',
+      'Estimate resident sign-ups and monthly electricity savings',
+      'Check shared battery safety distances and local clearances',
+      'Preview daily solar & evening battery schedule (summer vs. winter)',
     ],
-    cta: 'Enter HOA Portal',
+    cta: 'Open HOA View',
   },
   {
     role: 'developer',
     title: 'Real Estate Developer',
-    subtitle: 'Owned Project Parcels & Masterplan Sizing',
-    scopeBadge: 'Scope: Owned Development Sites Only',
+    subtitle: 'Plan solar for your own properties',
+    scopeNote: 'Access: Owned sites only',
     locked: true,
-    accentBorder: 'border-amber-500/40 hover:border-amber-400',
-    accentText: 'text-amber-400',
-    accentBg: 'bg-amber-500/10',
     icon: Compass,
     capabilities: [
-      '4 Owned Scales: 1 House, 3 Houses, 10 Buildings & Al Dyar Master',
-      'District Heatmap locked (requires Solar EPC SaaS seat)',
-      'Site Demand Estimator (-25.1% / -111.6 kW peak reduction)',
-      '0–1,000 kWh BESS Sizing, Thermal Audit, IEC Cables & EaaS IRR',
+      '4 site scales: Single House, 3 Villas, 10 Buildings & Full Compound',
+      'Citywide District Map stays locked (Solar Planner role only)',
+      'See how much evening peak grid load is cut (-25.1% / -111.6 kW)',
+      'Explore battery sizing, cable safety, and 25-year project returns',
     ],
-    cta: 'Enter Developer Portal',
+    cta: 'Open Developer View',
   },
   {
     role: 'solar_company',
-    title: 'Solar EPC Company (Full SaaS Admin)',
-    subtitle: 'Citywide Multi-District Scanning · 15,000 EGP/mo Seat',
-    scopeBadge: 'Scope: Full Greater Cairo SaaS Access',
+    title: 'Solar Planner (EPC · Full Access)',
+    glossaryTerm: 'epc',
+    subtitle: 'Full citywide scanning & engineering tools',
+    scopeNote: 'Access: All New Cairo sites & tools',
     locked: false,
-    accentBorder: 'border-emerald-500/50 hover:border-emerald-400',
-    accentText: 'text-emerald-400',
-    accentBg: 'bg-emerald-500/12',
     icon: ShieldCheck,
     capabilities: [
-      'Unrestricted 5-scale access incl. 1,491-roof District Heatmap (20.5 MWp)',
-      'Click any 3D roofs on map into Live Custom EPC Site Analyzer',
-      'Quick filters (Score, Shading, Area) + Top-N < 500 kW auto-select',
-      'All 5 Engineering Tabs + Export Site Audit JSON package',
+      'Full access including the 1,491-roof District Map (20.5 MWp)',
+      'Click roofs or draw an area to build your own custom solar group',
+      'Filter roofs by sun score, shade, and size + auto-pick under 500 kW',
+      'Full equipment list, side-by-side compare, and printable reports',
     ],
-    cta: 'Enter Solar EPC Admin',
+    cta: 'Open Full Workspace',
   },
 ];
 
@@ -102,30 +95,30 @@ export const RoleSelectionModal: React.FC<RoleSelectionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="role-portal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#060A11]/82 p-6 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A1F14]/55 p-4 sm:p-6 backdrop-blur-xs dark:bg-black/70"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[1060px] rounded-2xl border border-slate-700/80 bg-[#0F1724]/98 p-6 shadow-2xl"
+        className="max-h-[92vh] w-full max-w-[1040px] overflow-y-auto rounded-2xl border border-[#DCE3DF] bg-white p-6 shadow-2xl dark:border-[#1F3029] dark:bg-[#101A16]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[#E6ECE9] pb-4 dark:border-[#1F3029]">
           <div>
-            <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-emerald-400">
-              Roof Pooling · GIW26 Track 2A (Solar PV) + Track 2B (Shared Liquid-Cooled LFP)
+            <div className="text-[11px] font-semibold uppercase tracking-[0.09em] text-[#14532D] dark:text-[#4ADE80]">
+              Workspace Role
             </div>
-            <h2 id="role-portal-title" className="mt-1 text-xl font-extrabold text-white">
-              Select Role Workspace &amp; Geospatial Access Tier
+            <h2 id="role-portal-title" className="mt-1 font-display text-xl font-bold text-[#111C18] dark:text-[#EDF3F0]">
+              Choose Your Role
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Each workspace enforces its real-world site permissions and engineering toolset. Switch roles anytime from the top control bar.
+            <p className="mt-1 text-xs text-[#52645D] dark:text-[#8DA398]">
+              Pick the view that matches your job. You can switch roles anytime from the top bar.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close workspace selector"
-            className="rounded-lg border border-slate-700/80 bg-slate-800/70 p-1.5 text-slate-400 transition-colors hover:border-slate-500 hover:text-white cursor-pointer"
+            className="rounded-lg border border-[#DCE3DF] bg-[#F7F9F8] p-1.5 text-[#52645D] transition-colors hover:border-[#14532D]/40 hover:text-[#111C18] cursor-pointer dark:border-[#293E35] dark:bg-[#14211C] dark:text-[#8DA398] dark:hover:border-[#4ADE80]/40 dark:hover:text-[#EDF3F0]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -138,35 +131,42 @@ export const RoleSelectionModal: React.FC<RoleSelectionModalProps> = ({
             return (
               <div
                 key={card.role}
-                className={`flex flex-col rounded-xl border bg-[#131E30]/95 p-4 transition-all ${card.accentBorder} ${
-                  isCurrent ? 'ring-1 ring-emerald-400/60' : ''
+                className={`flex flex-col rounded-xl border p-4 transition-colors ${
+                  isCurrent
+                    ? 'border-[#14532D] bg-[#F3F8F5] dark:border-[#22C55E] dark:bg-[#132A1E]'
+                    : 'border-[#DCE3DF] bg-white hover:border-[#B8CBC1] dark:border-[#1F3029] dark:bg-[#14211C] dark:hover:border-[#293E35]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${card.accentBg}`}>
-                    <Icon className={`h-4.5 w-4.5 ${card.accentText}`} />
+                  <div
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+                      isCurrent
+                        ? 'bg-[#14532D] text-white dark:bg-[#22C55E] dark:text-[#04140A]'
+                        : 'bg-[#ECF3EE] text-[#14532D] dark:bg-[#182620] dark:text-[#4ADE80]'
+                    }`}
+                  >
+                    <Icon className="h-4.5 w-4.5" />
                   </div>
-                  <div className="flex items-center gap-1 font-mono text-[9.5px] text-slate-400">
-                    {card.locked ? <Lock className="h-3 w-3 text-slate-500" /> : null}
-                    <span>{isCurrent ? 'ACTIVE' : card.locked ? 'SCOPED' : 'UNRESTRICTED'}</span>
+                  <div className="flex items-center gap-1 font-mono text-[10px] font-medium text-[#52645D] dark:text-[#8DA398]">
+                    {card.locked ? <Lock className="h-3 w-3 text-[#7A8B84] dark:text-[#8DA398]" /> : null}
+                    <span>{isCurrent ? 'ACTIVE' : card.locked ? 'LIMITED' : 'FULL ACCESS'}</span>
                   </div>
                 </div>
 
-                <h3 className="mt-3 text-[15px] font-bold text-white leading-snug">
-                  {card.title}
+                <h3 className="mt-3 font-display text-[15px] font-bold leading-snug text-[#111C18] dark:text-[#EDF3F0] flex items-center">
+                  <span>{card.title}</span>
+                  {card.glossaryTerm && <InfoTooltip term={card.glossaryTerm} />}
                 </h3>
-                <p className="mt-0.5 text-[11px] text-slate-400">{card.subtitle}</p>
+                <p className="mt-0.5 text-[11.5px] text-[#5B6E66] dark:text-[#8DA398]">{card.subtitle}</p>
 
-                <div
-                  className={`mt-2.5 rounded-md border border-slate-700/70 ${card.accentBg} px-2.5 py-1 font-mono text-[10px] font-semibold ${card.accentText}`}
-                >
-                  {card.scopeBadge}
+                <div className="mt-2.5 border-y border-[#E6ECE9] py-1.5 font-mono text-[10px] font-medium text-[#14532D] dark:border-[#1F3029] dark:text-[#4ADE80]">
+                  {card.scopeNote}
                 </div>
 
-                <ul className="mt-3 flex-1 space-y-2 text-[11.5px] leading-snug text-slate-300">
+                <ul className="mt-3 flex-1 space-y-2 text-[11.5px] leading-snug text-[#33413B] dark:text-[#B8C9C0]">
                   {card.capabilities.map((cap) => (
                     <li key={cap} className="flex items-start gap-2">
-                      <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${card.accentText}`} />
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#14532D] dark:text-[#4ADE80]" />
                       <span>{cap}</span>
                     </li>
                   ))}
@@ -179,9 +179,9 @@ export const RoleSelectionModal: React.FC<RoleSelectionModalProps> = ({
                     onClose();
                   }}
                   className={`mt-4 w-full rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                    card.role === 'solar_company'
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                      : 'border border-slate-600/80 bg-slate-800/90 text-white hover:border-slate-400 hover:bg-slate-700/90'
+                    card.role === 'solar_company' || isCurrent
+                      ? 'bg-[#14532D] text-white hover:bg-[#166534] dark:bg-[#22C55E] dark:text-[#04140A] dark:hover:bg-[#4ADE80]'
+                      : 'border border-[#D8E2DC] bg-[#F7F9F8] text-[#111C18] hover:border-[#14532D]/40 hover:bg-[#ECF3EE] dark:border-[#293E35] dark:bg-[#101A16] dark:text-[#EDF3F0] dark:hover:border-[#4ADE80]/40 dark:hover:bg-[#182620]'
                   }`}
                 >
                   {card.cta}
@@ -191,9 +191,12 @@ export const RoleSelectionModal: React.FC<RoleSelectionModalProps> = ({
           })}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3 font-mono text-[10px] text-slate-400">
-          <span>Verified Data: Official GlobalBuildingAtlas LoD1 · PVGIS-SARAH3 (1,876.77 kWh/kWp/yr) · Copernicus DEM</span>
-          <span>Benchmarks: EEHC 2022/2023 &amp; CAPMAS Census</span>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6ECE9] pt-3 font-mono text-[10px] text-[#6B7D75] dark:border-[#1F3029] dark:text-[#8DA398]">
+          <span className="inline-flex items-center">
+            Real 3D Building &amp; Sunlight Data (New Cairo · 1,877 kWh/kWp/yr)
+            <InfoTooltip term="dataProvenance" size={12} />
+          </span>
+          <span>Egypt Electricity Tariff &amp; Household Benchmarks</span>
         </div>
       </div>
     </div>

@@ -1,31 +1,14 @@
 /// <reference types="vite/client" />
 
-declare module '*.css';
-
 declare module '@deck.gl/mapbox' {
   export class MapboxOverlay {
-    constructor(props?: { interleaved?: boolean; layers?: unknown[] });
-    setProps(props: { layers?: unknown[] }): void;
+    constructor(props?: Record<string, unknown>);
+    setProps(props: Record<string, unknown>): void;
+    finalize(): void;
+    onAdd(map: unknown): HTMLElement;
+    onRemove(): void;
   }
 }
 
-declare module '@deck.gl/layers' {
-  export class ArcLayer {
-    constructor(props: Record<string, unknown>);
-  }
-  export class ColumnLayer {
-    constructor(props: Record<string, unknown>);
-  }
-  export class GeoJsonLayer {
-    constructor(props: Record<string, unknown>);
-  }
-  export class PathLayer {
-    constructor(props: Record<string, unknown>);
-  }
-  export class PolygonLayer {
-    constructor(props: Record<string, unknown>);
-  }
-  export class ScatterplotLayer {
-    constructor(props: Record<string, unknown>);
-  }
-}
+declare module '@deck.gl/layers';
+
