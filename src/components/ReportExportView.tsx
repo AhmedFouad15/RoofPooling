@@ -11,7 +11,6 @@ import type {
 import { computeAnnualDemandPerHome, type OnboardingState } from './sidebar/OnboardingCoverageTab';
 import { buildBomText } from './sidebar/HardwareTab';
 import { exportCsv, exportJson } from '../utils/spatialAnalysis';
-import { generateReportPdf } from '../utils/generateReportPdf';
 import { InfoTooltip } from './InfoTooltip';
 import type { GlossaryKey } from '../data/glossary';
 
@@ -177,6 +176,7 @@ export const ReportExportView: React.FC<ReportExportViewProps> = ({
     if (pdfState === 'generating') return;
     setPdfState('generating');
     try {
+      const { generateReportPdf } = await import('../utils/generateReportPdf');
       await generateReportPdf({
         projectTitle,
         docRef,
