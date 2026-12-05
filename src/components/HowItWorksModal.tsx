@@ -112,7 +112,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ open, onClose 
         {/* Clean Architectural SVG Diagram */}
         <div className="mt-5 rounded-xl border border-[#DCE3DF] bg-[#F7F9F8] p-4 dark:border-[#1F3029] dark:bg-[#0A110E]">
           <svg
-            viewBox="0 0 760 285"
+            viewBox="0 0 840 340"
             className="h-auto w-full"
             role="img"
             aria-label="Diagram showing a sunny solar host roof charging a shared liquid-cooled LFP battery cabinet that distributes clean evening electricity to neighboring homes"
@@ -133,127 +133,143 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ open, onClose 
             </defs>
 
             {/* Street Corridor */}
-            <line x1="24" y1="242" x2="736" y2="242" stroke={svgColors.trenchLine} strokeWidth="2" />
-            <rect x="24" y="242" width="712" height="28" rx="4" fill={svgColors.trenchFill} />
+            <line x1="24" y1="256" x2="816" y2="256" stroke={svgColors.trenchLine} strokeWidth="2" />
+            <rect x="24" y="256" width="792" height="30" rx="5" fill={svgColors.trenchFill} />
             <text
-              x="380"
-              y="260"
+              x="420"
+              y="275"
               textAnchor="middle"
               fill={svgColors.trenchText}
-              fontSize="10"
+              fontSize="10.5"
               fontFamily="JetBrains Mono, monospace"
             >
               SHARED UNDERGROUND STREET CABLE (SAFE VOLTAGE DROP &lt;= 3.0%)
             </text>
 
             {/* Sun Orb */}
-            <circle cx="380" cy="36" r="26" fill="url(#spSunGlow)" />
-            <circle cx="380" cy="36" r="13" fill={svgColors.sunCore} />
-            <line x1="380" y1="53" x2="380" y2="79" stroke={svgColors.sunCore} strokeWidth="1.5" strokeDasharray="3 3" />
-            <line x1="364" y1="49" x2="346" y2="77" stroke={svgColors.sunCore} strokeWidth="1.5" strokeDasharray="3 3" />
-            <line x1="396" y1="49" x2="414" y2="77" stroke={svgColors.sunCore} strokeWidth="1.5" strokeDasharray="3 3" />
+            <circle cx="350" cy="34" r="24" fill="url(#spSunGlow)" />
+            <circle cx="350" cy="34" r="12" fill={svgColors.sunCore} />
+            <line x1="350" y1="50" x2="350" y2="78" stroke={svgColors.sunCore} strokeWidth="1.5" strokeDasharray="3 3" />
+            <line x1="335" y1="47" x2="318" y2="76" stroke={svgColors.sunCore} strokeWidth="1.5" strokeDasharray="3 3" />
+            <line x1="365" y1="47" x2="382" y2="76" stroke={svgColors.sunCore} strokeWidth="1.5" strokeDasharray="3 3" />
 
-            {/* Building A: Shaded Off-Taker */}
-            <g transform="translate(55, 118)">
-              <polygon points="-14,-8 42,-8 12,30 -14,30" fill="#DC2626" opacity={isDark ? '0.2' : '0.1'} />
-              <rect x="0" y="22" width="132" height="102" rx="6" fill={svgColors.offTakerFill} stroke={svgColors.offTakerStroke} strokeWidth="1.5" />
-              <rect x="10" y="10" width="112" height="12" rx="3" fill={svgColors.offTakerRoof} stroke="#DC2626" strokeWidth="1.1" />
-              <rect x="20" y="2" width="18" height="8" rx="1.5" fill="#94A3B8" />
-              <rect x="92" y="0" width="14" height="10" rx="2" fill="#94A3B8" />
-              <rect x="18" y="42" width="26" height="20" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
-              <rect x="54" y="42" width="26" height="20" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
-              <rect x="90" y="42" width="24" height="20" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
-              <text x="66" y="86" textAnchor="middle" fill={svgColors.offTakerTitle} fontSize="11" fontWeight="700" fontFamily="DM Sans, sans-serif">
-                Villa A · Off-Taker
+            {/* Building A: Shaded Off-Taker (x=32..192, y=144..256) */}
+            <g transform="translate(32, 122)">
+              <polygon points="-10,-6 44,-6 14,28 -10,28" fill="#DC2626" opacity={isDark ? '0.2' : '0.1'} />
+              <rect x="0" y="22" width="160" height="112" rx="6" fill={svgColors.offTakerFill} stroke={svgColors.offTakerStroke} strokeWidth="1.5" />
+              <rect x="12" y="10" width="136" height="12" rx="3" fill={svgColors.offTakerRoof} stroke="#DC2626" strokeWidth="1.1" />
+              <rect x="24" y="2" width="20" height="8" rx="1.5" fill="#94A3B8" />
+              <rect x="114" y="0" width="16" height="10" rx="2" fill="#94A3B8" />
+              <rect x="22" y="38" width="28" height="18" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
+              <rect x="66" y="38" width="28" height="18" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
+              <rect x="110" y="38" width="28" height="18" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
+              <text x="80" y="79" textAnchor="middle" fill={svgColors.offTakerTitle} fontSize="11.5" fontWeight="700" fontFamily="DM Sans, sans-serif">
+                Villa A · Member
               </text>
-              <text x="66" y="101" textAnchor="middle" fill={svgColors.offTakerSub} fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                Roof Empty · 0 EGP HW
+              <text x="80" y="97" textAnchor="middle" fill={svgColors.offTakerSub} fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                No Panels · 0 EGP Cost
               </text>
-              <text x="66" y="115" textAnchor="middle" fill={svgColors.brandText} fontSize="10" fontWeight="600" fontFamily="JetBrains Mono, monospace">
+              <text x="80" y="115" textAnchor="middle" fill={svgColors.brandText} fontSize="10" fontWeight="600" fontFamily="JetBrains Mono, monospace">
                 -20% Electricity Bill
               </text>
             </g>
 
-            {/* Building B: Sunny Solar Host */}
-            <g transform="translate(306, 92)">
-              <rect x="0" y="34" width="148" height="116" rx="6" fill={svgColors.hostFill} stroke={svgColors.hostStroke} strokeWidth="1.8" />
-              <polygon points="10,32 24,12 136,12 126,32" fill="url(#spPvPanel)" stroke="#86EFAC" strokeWidth="1" />
-              <line x1="48" y1="12" x2="38" y2="32" stroke="#D1FAE5" strokeOpacity="0.45" strokeWidth="1" />
-              <line x1="78" y1="12" x2="68" y2="32" stroke="#D1FAE5" strokeOpacity="0.45" strokeWidth="1" />
-              <line x1="108" y1="12" x2="98" y2="32" stroke="#D1FAE5" strokeOpacity="0.45" strokeWidth="1" />
-              <line x1="17" y1="22" x2="131" y2="22" stroke="#D1FAE5" strokeOpacity="0.45" strokeWidth="1" />
-              <rect x="18" y="54" width="30" height="22" rx="2" fill={svgColors.hostWin} stroke={svgColors.hostWinStroke} />
-              <rect x="59" y="54" width="30" height="22" rx="2" fill={svgColors.hostWin} stroke={svgColors.hostWinStroke} />
-              <rect x="100" y="54" width="30" height="22" rx="2" fill={svgColors.hostWin} stroke={svgColors.hostWinStroke} />
-              <text x="74" y="101" textAnchor="middle" fill={svgColors.brandText} fontSize="11.5" fontWeight="700" fontFamily="DM Sans, sans-serif">
+            {/* Building B: Sunny Solar Host (x=256..444, y=132..256) */}
+            <g transform="translate(256, 98)">
+              <rect x="0" y="34" width="188" height="124" rx="6" fill={svgColors.hostFill} stroke={svgColors.hostStroke} strokeWidth="1.8" />
+              <polygon points="14,32 30,10 174,10 160,32" fill="url(#spPvPanel)" stroke="#86EFAC" strokeWidth="1" />
+              <line x1="60" y1="10" x2="48" y2="32" stroke="#D1FAE5" strokeOpacity="0.45" strokeWidth="1" />
+              <line x1="96" y1="10" x2="84" y2="32" stroke="#D1FAE5" strokeOpacity="0.45" strokeWidth="1" />
+              <line x1="132" y1="10" x2="120" y2="32" stroke="#D1FAE5" strokeOpacity="0.45" strokeWidth="1" />
+              <line x1="22" y1="21" x2="167" y2="21" stroke="#D1FAE5" strokeOpacity="0.45" strokeWidth="1" />
+              <rect x="24" y="52" width="34" height="20" rx="2" fill={svgColors.hostWin} stroke={svgColors.hostWinStroke} />
+              <rect x="77" y="52" width="34" height="20" rx="2" fill={svgColors.hostWin} stroke={svgColors.hostWinStroke} />
+              <rect x="130" y="52" width="34" height="20" rx="2" fill={svgColors.hostWin} stroke={svgColors.hostWinStroke} />
+              <text x="94" y="96" textAnchor="middle" fill={svgColors.brandText} fontSize="12" fontWeight="700" fontFamily="DM Sans, sans-serif">
                 Villa B · Sunny Host
               </text>
-              <text x="74" y="117" textAnchor="middle" fill={svgColors.hostSub} fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                Unshaded PV (1,877 kWh/kWp)
+              <text x="94" y="115" textAnchor="middle" fill={svgColors.hostSub} fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                1,877 kWh/kWp · Unshaded
               </text>
-              <text x="74" y="133" textAnchor="middle" fill={svgColors.brandText} fontSize="10" fontWeight="600" fontFamily="JetBrains Mono, monospace">
-                +10% PPA Credit · 0 CAPEX
+              <text x="94" y="134" textAnchor="middle" fill={svgColors.brandText} fontSize="10" fontWeight="600" fontFamily="JetBrains Mono, monospace">
+                +10% Credit · 0 Upfront
               </text>
             </g>
 
-            {/* Shared Liquid-Cooled BESS Cabinet */}
-            <g transform="translate(505, 166)">
-              <rect x="0" y="0" width="76" height="76" rx="7" fill={svgColors.bessFill} stroke={svgColors.bessStroke} strokeWidth="1.8" />
-              <rect x="10" y="10" width="56" height="10" rx="2" fill="url(#spBessGrad)" />
-              <rect x="10" y="25" width="56" height="10" rx="2" fill="url(#spBessGrad)" opacity="0.82" />
-              <rect x="10" y="40" width="56" height="10" rx="2" fill="url(#spBessGrad)" opacity="0.65" />
-              <text x="38" y="61" textAnchor="middle" fill={svgColors.bessTitle} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+            {/* Shared Liquid-Cooled BESS Cabinet (x=514..612, y=168..256) */}
+            <g transform="translate(514, 168)">
+              <rect x="0" y="0" width="98" height="88" rx="7" fill={svgColors.bessFill} stroke={svgColors.bessStroke} strokeWidth="1.8" />
+              <rect x="12" y="12" width="74" height="10" rx="2" fill="url(#spBessGrad)" />
+              <rect x="12" y="27" width="74" height="10" rx="2" fill="url(#spBessGrad)" opacity="0.82" />
+              <rect x="12" y="42" width="74" height="10" rx="2" fill="url(#spBessGrad)" opacity="0.65" />
+              <text x="49" y="67" textAnchor="middle" fill={svgColors.bessTitle} fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
                 LIQUID LFP
               </text>
-              <text x="38" y="71" textAnchor="middle" fill={svgColors.bessSub} fontSize="7.5" fontFamily="JetBrains Mono, monospace">
+              <text x="49" y="80" textAnchor="middle" fill={svgColors.bessSub} fontSize="8.5" fontFamily="JetBrains Mono, monospace">
                 29.6°C MAX
               </text>
             </g>
 
-            {/* Building C: Shaded Off-Taker */}
-            <g transform="translate(604, 118)">
-              <polygon points="88,-8 146,-8 146,30 120,30" fill="#DC2626" opacity={isDark ? '0.2' : '0.1'} />
-              <rect x="0" y="22" width="128" height="102" rx="6" fill={svgColors.offTakerFill} stroke={svgColors.offTakerStroke} strokeWidth="1.5" />
-              <rect x="10" y="10" width="108" height="12" rx="3" fill={svgColors.offTakerRoof} stroke="#DC2626" strokeWidth="1.1" />
-              <rect x="26" y="1" width="22" height="9" rx="1.5" fill="#94A3B8" />
-              <rect x="16" y="42" width="25" height="20" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
-              <rect x="52" y="42" width="25" height="20" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
-              <rect x="88" y="42" width="24" height="20" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
-              <text x="64" y="86" textAnchor="middle" fill={svgColors.offTakerTitle} fontSize="11" fontWeight="700" fontFamily="DM Sans, sans-serif">
-                Villa C · Off-Taker
+            {/* Building C: Shaded Off-Taker (x=648..808, y=144..256) */}
+            <g transform="translate(648, 122)">
+              <polygon points="116,-6 170,-6 170,28 144,28" fill="#DC2626" opacity={isDark ? '0.2' : '0.1'} />
+              <rect x="0" y="22" width="160" height="112" rx="6" fill={svgColors.offTakerFill} stroke={svgColors.offTakerStroke} strokeWidth="1.5" />
+              <rect x="12" y="10" width="136" height="12" rx="3" fill={svgColors.offTakerRoof} stroke="#DC2626" strokeWidth="1.1" />
+              <rect x="28" y="1" width="22" height="9" rx="1.5" fill="#94A3B8" />
+              <rect x="22" y="38" width="28" height="18" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
+              <rect x="66" y="38" width="28" height="18" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
+              <rect x="110" y="38" width="28" height="18" rx="2" fill={svgColors.offTakerWin} stroke={svgColors.offTakerWinStroke} />
+              <text x="80" y="79" textAnchor="middle" fill={svgColors.offTakerTitle} fontSize="11.5" fontWeight="700" fontFamily="DM Sans, sans-serif">
+                Villa C · Member
               </text>
-              <text x="64" y="101" textAnchor="middle" fill={svgColors.offTakerSub} fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                Roof Empty · 0 EGP HW
+              <text x="80" y="97" textAnchor="middle" fill={svgColors.offTakerSub} fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                No Panels · 0 EGP Cost
               </text>
-              <text x="64" y="115" textAnchor="middle" fill={svgColors.brandText} fontSize="10" fontWeight="600" fontFamily="JetBrains Mono, monospace">
+              <text x="80" y="115" textAnchor="middle" fill={svgColors.brandText} fontSize="10" fontWeight="600" fontFamily="JetBrains Mono, monospace">
                 -20% Electricity Bill
               </text>
             </g>
 
-            {/* Generation Flow */}
+            {/* Generation Flow (Daytime Solar Charge from Villa B to Shared Battery) */}
             <path
-              d="M 454 148 Q 498 118 538 164"
+              d="M 444 152 Q 508 112 563 166"
               fill="none"
               stroke={svgColors.chargeFlow}
               strokeWidth="2.8"
               className="rp-flow-line"
             />
-            <text x="508" y="128" textAnchor="middle" fill={svgColors.chargeFlow} fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+            <text
+              x="540"
+              y="96"
+              textAnchor="middle"
+              fill={svgColors.chargeFlow}
+              fontSize="10"
+              fontWeight="700"
+              fontFamily="JetBrains Mono, monospace"
+            >
               DAYTIME SOLAR CHARGE
             </text>
 
-            {/* Distribution Flow */}
-            <path d="M 582 204 L 604 204" fill="none" stroke={svgColors.distFlow} strokeWidth="2.5" className="rp-flow-line-slow" />
+            {/* Distribution Flow (Evening Battery Delivery to Neighbors) */}
+            <path d="M 612 212 L 648 212" fill="none" stroke={svgColors.distFlow} strokeWidth="2.6" className="rp-flow-line-slow" />
             <path
-              d="M 543 242 L 543 250 L 121 250 L 121 242"
+              d="M 563 256 L 563 302 L 112 302 L 112 256"
               fill="none"
               stroke={svgColors.distFlow}
-              strokeWidth="2.4"
+              strokeWidth="2.5"
               className="rp-flow-line-slow"
             />
-            <path d="M 380 250 L 380 242" fill="none" stroke={svgColors.distFlow} strokeWidth="2.4" className="rp-flow-line-slow" />
-            <text x="242" y="236" textAnchor="middle" fill={svgColors.offTakerTitle} fontSize="9" fontWeight="600" fontFamily="JetBrains Mono, monospace">
-              EVENING POWER DELIVERY (5 PM–11 PM PEAK)
+            <path d="M 350 302 L 350 256" fill="none" stroke={svgColors.distFlow} strokeWidth="2.5" className="rp-flow-line-slow" />
+            <text
+              x="420"
+              y="326"
+              textAnchor="middle"
+              fill={svgColors.offTakerTitle}
+              fontSize="10"
+              fontWeight="700"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              EVENING POWER DELIVERY (5 PM – 11 PM PEAK)
             </text>
           </svg>
         </div>

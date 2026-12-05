@@ -6,6 +6,7 @@ import type {
   ScenariosPayload,
   UserRole,
 } from '../types/geospatial';
+import { POLYGON_CLEARANCE_BY_SCENARIO } from '../data/verifiedRole2Data';
 import { DispatchSizingTab } from './sidebar/DispatchSizingTab';
 import { IecSitingAuditTab } from './sidebar/IecSitingAuditTab';
 import { EaasCalculatorTab } from './sidebar/EaasCalculatorTab';
@@ -47,6 +48,13 @@ export const AnalysisWorkspaceView: React.FC<AnalysisWorkspaceViewProps> = ({
   const [focus, setFocus] = useState<AnalysisFocus>('all');
 
   const k = scenario.kpis;
+  const b = scenario.bess;
+  const activeStrat = scenario.activeStrategy;
+  const liveClearance =
+    b?.min_building_edge_clearance_m != null
+      ? `${b.min_building_edge_clearance_m.toFixed(2)} m`
+      : POLYGON_CLEARANCE_BY_SCENARIO[scenario.key];
+
   const topMetrics: Array<{ label: string; value: string; tone: string; term?: GlossaryKey }> = hasActiveCustomSelection
     ? [
         {
@@ -95,6 +103,22 @@ export const AnalysisWorkspaceView: React.FC<AnalysisWorkspaceViewProps> = ({
         { label: 'Solar Size', value: k.solar_kwp, tone: 'text-[#14532D] dark:text-[#4ADE80]', term: 'kwp' },
         { label: 'Shared Battery', value: k.bess_kwh, tone: 'text-[#B45309] dark:text-[#FBBF24]', term: 'bess' },
         { label: 'Total Cost', value: k.capex_egp, tone: 'text-[#111C18] dark:text-[#EDF3F0]', term: 'capex' },
+        ...(k.lcoe_egp_kwh
+          ? [
+              {
+                label: 'Energy Price (LCOE)',
+                value: k.lcoe_egp_kwh,
+                tone: 'text-[#14532D] dark:text-[#4ADE80]',
+                term: 'lcoe' as GlossaryKey,
+              },
+              {
+                label: 'Local Use / Peak Cut',
+                value: `${k.scr_pct || '—'} · ${k.peak_shave_pct || '—'}`,
+                tone: 'text-[#111C18] dark:text-[#EDF3F0]',
+                term: 'scr' as GlossaryKey,
+              },
+            ]
+          : []),
         { label: 'Return / Payback', value: `${k.irr_pct} · ${k.payback_yrs}`, tone: 'text-[#14532D] dark:text-[#4ADE80]', term: 'irr' },
         { label: 'CO2 Saved', value: k.co2_tons_yr, tone: 'text-[#14532D] dark:text-[#4ADE80]' },
       ];
@@ -153,8 +177,28 @@ export const AnalysisWorkspaceView: React.FC<AnalysisWorkspaceViewProps> = ({
           </div>
         </header>
 
+        {/* Active Optimization Plan Summary */}
+        {!hasActiveCustomSelection && activeStrat && (
+          <section className="mt-5 rounded-xl border border-[#D4E6DC] bg-[#F3F8F5] px-4 py-3 text-xs leading-relaxed text-[#1F2E28] dark:border-[#1F4A33] dark:bg-[#132A1E] dark:text-[#EDF3F0]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center font-display text-xs font-semibold text-[#14532D] dark:text-[#4ADE80]">
+                <span>Active Plan: {activeStrat.label}</span>
+                <InfoTooltip term="paretoOptimal" size={12} />
+              </span>
+              <span className="font-mono text-[11px] text-[#4A5D55] dark:text-[#8DA398]">
+                {activeStrat.methodBadge}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[#3C4F47] dark:text-[#B8C9C0]">{activeStrat.summary}</p>
+          </section>
+        )}
+
         {/* Key Performance Summary Strip */}
-        <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <section
+          className={`mt-5 grid grid-cols-2 gap-3 ${
+            topMetrics.length >= 8 ? 'sm:grid-cols-4' : 'sm:grid-cols-3 lg:grid-cols-6'
+          }`}
+        >
           {topMetrics.map((m) => (
             <div
               key={m.label}
@@ -179,9 +223,59 @@ export const AnalysisWorkspaceView: React.FC<AnalysisWorkspaceViewProps> = ({
                 1. Solar Output, Battery Schedule &amp; Cables
               </h2>
               <p className="text-xs text-[#5B6E66] dark:text-[#8DA398]">
-                Daily battery schedule, battery size comparisons, summer cooling safety, and underground cable voltage checks.
+                Daily battery schedule, battery size comparisons, roadside siting clearances, and underground cable voltage checks.
               </p>
             </div>
+
+            {b && (
+              <div className="mt-4 rounded-xl border border-[#DCE3DF] bg-white px-4 py-3.5 text-xs dark:border-[#1F3029] dark:bg-[#101A16]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#B45309] dark:text-[#FBBF24]">
+                    <span>Shared Battery Location</span>
+                    <InfoTooltip term="bessHub" size={12} />
+                  </span>
+                  {b.street_highway_type && (
+                    <span className="font-mono text-[11px] text-[#5B6E66] dark:text-[#8DA398]">
+                      Street: {b.street_highway_type}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[#2C3E36] dark:text-[#B8C9C0]">
+                    {b.zone_label} ·{' '}
+                    <span className="font-mono tabular-nums font-medium text-[#111C18] dark:text-[#EDF3F0]">
+                      {b.road_dist_m.toFixed(1)} m
+                    </span>{' '}
+                    from road
+                    {liveClearance ? (
+                      <>
+                        {' '}
+                        ·{' '}
+                        <span className="font-mono tabular-nums font-medium text-[#111C18] dark:text-[#EDF3F0]">
+                          {liveClearance}
+                        </span>{' '}
+                        from buildings
+                      </>
+                    ) : null}
+                  </p>
+                  {b.max_vdrop_pct != null && (
+                    <div className="font-mono tabular-nums text-[11px] text-[#4A5D55] dark:text-[#8DA398] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span>Slope {b.slope_deg}°</span>
+                      <span>·</span>
+                      <span>Local use {b.scr_pct}%</span>
+                      <span>·</span>
+                      <span>Peak cut -{b.peak_kw_shave_pct}%</span>
+                      <span>·</span>
+                      <span className="inline-flex items-center text-[#14532D] dark:text-[#4ADE80] font-semibold">
+                        <span>Voltage drop {b.max_vdrop_pct}% (Pass)</span>
+                        <InfoTooltip term="voltageDrop" size={11} />
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-2">
               <DispatchSizingTab analyticsData={analyticsData} />
               <IecSitingAuditTab activeScenarioKey={scenario.key} analyticsData={analyticsData} />

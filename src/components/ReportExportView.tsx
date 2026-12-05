@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Check, Copy, Download, FileJson, Printer } from 'lucide-react';
-import { SolpoolLogo } from './SolpoolLogo';
+import { ArrowLeft, Check, Copy, Download, FileJson, Loader2, Printer } from 'lucide-react';
 import type {
   BuildingFeature,
   CustomSiteAnalysis,
@@ -12,7 +11,7 @@ import type {
 import { computeAnnualDemandPerHome, type OnboardingState } from './sidebar/OnboardingCoverageTab';
 import { buildBomText } from './sidebar/HardwareTab';
 import { exportCsv, exportJson } from '../utils/spatialAnalysis';
-import { useTheme } from '../lib/themeContext';
+import { generateReportPdf } from '../utils/generateReportPdf';
 import { InfoTooltip } from './InfoTooltip';
 import type { GlossaryKey } from '../data/glossary';
 
@@ -50,8 +49,30 @@ export const ReportExportView: React.FC<ReportExportViewProps> = ({
   availableSolarKwh,
   onReturnToMap,
 }) => {
-  const { isDark } = useTheme();
   const [copiedBom, setCopiedBom] = useState(false);
+  const [pdfState, setPdfState] = useState<'idle' | 'generating' | 'done'>('idle');
+
+  const issueDateLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }),
+    []
+  );
+
+  const docRef = useMemo(() => {
+    const year = new Date().getFullYear();
+    const code = scenario.key
+      .split('_')
+      .map((p) => p[0] ?? '')
+      .join('')
+      .toUpperCase()
+      .slice(0, 4);
+    const num = String((scenario.kpis.buildings_total * 37) % 9000 + 1000);
+    return `SP-${year}-${code || 'NC'}-${num}`;
+  }, [scenario.key, scenario.kpis.buildings_total]);
 
   const reportBuildings = useMemo<BuildingFeature[]>(() => {
     if (hasActiveCustomSelection && customAnalysis.selectedHosts.length > 0) {
@@ -152,6 +173,41 @@ export const ReportExportView: React.FC<ReportExportViewProps> = ({
     }
   };
 
+  const handleSavePdf = async () => {
+    if (pdfState === 'generating') return;
+    setPdfState('generating');
+    try {
+      await generateReportPdf({
+        projectTitle,
+        docRef,
+        issueDateLabel,
+        roleName: ROLE_NAMES[activeRole],
+        activeRole,
+        scenario,
+        metadata,
+        hardware,
+        hasActiveCustomSelection,
+        customAnalysis,
+        onboardingState,
+        reportBuildings,
+        estCoveragePct,
+        coveredKwh,
+        annualResidentSavings,
+        co2AvoidedTons,
+      });
+      setPdfState('done');
+      window.setTimeout(() => setPdfState('idle'), 2200);
+    } catch (err) {
+      console.error('Failed to generate SolPool PDF report:', err);
+      setPdfState('idle');
+      try {
+        window.print();
+      } catch {
+        // Ignore if print is blocked by sandboxed iframe
+      }
+    }
+  };
+
   const k = scenario.kpis;
   const b = scenario.bess;
 
@@ -203,39 +259,75 @@ export const ReportExportView: React.FC<ReportExportViewProps> = ({
 
             <button
               type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#166534] whitespace-nowrap cursor-pointer dark:bg-[#22C55E] dark:text-[#04140A] dark:hover:bg-[#4ADE80]"
+              onClick={handleSavePdf}
+              disabled={pdfState === 'generating'}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#166534] disabled:opacity-75 whitespace-nowrap cursor-pointer dark:bg-[#22C55E] dark:text-[#04140A] dark:hover:bg-[#4ADE80]"
             >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Print / Save PDF</span>
+              {pdfState === 'generating' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : pdfState === 'done' ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Printer className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {pdfState === 'generating'
+                  ? 'Building PDF...'
+                  : pdfState === 'done'
+                  ? 'PDF Saved'
+                  : 'Print / Save PDF'}
+              </span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Printable Executive Document */}
-      <article className="mx-auto my-6 max-w-[980px] rounded-xl border border-[#DCE3DF] bg-white px-6 py-8 shadow-xs sm:px-10 dark:border-[#1F3029] dark:bg-[#101A16] print:my-0 print:max-w-none print:rounded-none print:border-0 print:bg-white print:text-[#111C18] print:shadow-none">
-        {/* Document Header */}
-        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#DCE3DF] pb-6 dark:border-[#1F3029] print:border-[#DCE3DF]">
+      {/* Printable Company-Issued Executive Document */}
+      <article className="mx-auto my-6 max-w-[980px] overflow-hidden rounded-xl border border-[#DCE3DF] bg-white shadow-xs dark:border-[#1F3029] dark:bg-[#101A16] print:my-0 print:max-w-none print:rounded-none print:border-0 print:bg-white print:text-[#111C18] print:shadow-none">
+        {/* Official Company-Issued SolPool Letterhead Banner */}
+        <div className="border-b-[3px] border-[#22C55E] bg-[#0A110E] px-6 py-6 text-[#EDF3F0] sm:px-10">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col items-start">
+              <img
+                src="/assets/solpool-logo-transparent.png"
+                alt="SolPool"
+                referrerPolicy="no-referrer"
+                className="h-10 w-auto object-contain select-none shrink-0"
+                draggable={false}
+              />
+              <div className="mt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[#8DA398]">
+                SolPool Shared Solar Platform · New Cairo, Egypt
+              </div>
+            </div>
+            <div className="space-y-1 text-left sm:text-right">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#4ADE80]">
+                Official Engineering Report
+              </div>
+              <div className="font-mono text-xs font-semibold text-[#EDF3F0]">
+                REF: {docRef}
+              </div>
+              <div className="text-[11.5px] text-[#9EB3A9]">
+                Issued: <span className="font-mono text-[#DCE8E2]">{issueDateLabel}</span> · Prepared for:{' '}
+                <span className="font-semibold text-[#EDF3F0]">{ROLE_NAMES[activeRole]}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-6 py-7 sm:px-10">
+        {/* Project Title Header */}
+        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DCE3DF] pb-5 dark:border-[#1F3029] print:border-[#DCE3DF]">
           <div>
-            <SolpoolLogo variant={isDark ? 'light' : 'dark'} size="md" />
-            <h1 className="mt-4 font-display text-2xl font-bold tracking-[-0.02em] text-[#111C18] dark:text-[#EDF3F0] print:text-[#111C18]">
+            <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[#111C18] dark:text-[#EDF3F0] print:text-[#111C18]">
               {projectTitle}
             </h1>
             <p className="mt-1 text-sm text-[#4A5D55] dark:text-[#B8C9C0] print:text-[#4A5D55]">
               Shared Rooftop Solar &amp; Battery Report · {scenario.scale_tag}
+              {scenario.activeStrategy?.methodBadge ? ` · ${scenario.activeStrategy.methodBadge}` : ''}
             </p>
           </div>
-          <div className="text-left sm:text-right text-xs text-[#52645D] space-y-1 dark:text-[#8DA398] print:text-[#52645D]">
-            <div>
-              Prepared for: <span className="font-semibold text-[#111C18] dark:text-[#EDF3F0] print:text-[#111C18]">{ROLE_NAMES[activeRole]}</span>
-            </div>
-            <div>
-              Date: <span className="font-mono">{new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
-            </div>
-            <div className="font-mono text-[11px] text-[#6B7D75] dark:text-[#8DA398]">
-              CRS: {metadata.crs_calc || 'EPSG:32636'} · PVGIS {metadata.pvout_kwh_kwp_yr} kWh/kWp/yr
-            </div>
+          <div className="text-left sm:text-right font-mono text-[11px] text-[#6B7D75] dark:text-[#8DA398] print:text-[#52645D]">
+            CRS: {metadata.crs_calc || 'EPSG:32636'} · PVGIS {metadata.pvout_kwh_kwp_yr} kWh/kWp/yr
           </div>
         </header>
 
@@ -509,11 +601,12 @@ export const ReportExportView: React.FC<ReportExportViewProps> = ({
 
         {/* Provenance Footer */}
         <footer className="mt-8 border-t border-[#DCE3DF] pt-4 text-[11px] leading-relaxed text-[#6B7D75] dark:border-[#1F3029] dark:text-[#8DA398] print:border-[#DCE3DF] print:text-[#6B7D75]">
-          Generated by Solpool · {metadata.heights_mode || 'Official GlobalBuildingAtlas LoD1'} ·
+          Issued by SolPool · {metadata.heights_mode || 'Official GlobalBuildingAtlas LoD1'} ·
           PVGIS v5.3 SARAH3 ({metadata.pvout_kwh_kwp_yr} kWh/kWp/yr) ·{' '}
           {metadata.dem_check || 'Copernicus DEM 100% <= 5°'} · EEHC 2022/2023 &amp; CAPMAS Census
           Benchmarks.
         </footer>
+        </div>
       </article>
     </div>
   );

@@ -93,6 +93,10 @@ export const HardwareWorkspaceView: React.FC<HardwareWorkspaceViewProps> = ({
               {hardware.scope}
             </h1>
             <p className="mt-1.5 text-sm leading-relaxed text-[#4A5D55] dark:text-[#B8C9C0]">{hardware.top_pick}</p>
+            <div className="mt-2 font-mono tabular-nums text-xs text-[#52645D] dark:text-[#8DA398]">
+              {hardware.summary.module_count} panels · {hardware.summary.inverter_count} inverters ·{' '}
+              {hardware.summary.bess_count} batteries · {fmtQty(hardware.summary.conductor_m)} m cable
+            </div>
           </div>
           <button
             type="button"
@@ -131,7 +135,8 @@ export const HardwareWorkspaceView: React.FC<HardwareWorkspaceViewProps> = ({
                 title: 'Solar Panels',
                 term: 'kwp' as GlossaryKey,
                 metric: `${hardware.summary.installed_kwp.toFixed(2)} kWp`,
-                sub: `${hardware.summary.module_count} × 580W N-Type · ${fmtInt(hardware.summary.array_area_m2)} m²`,
+                sub: `${hardware.summary.module_count} panels · ${fmtInt(hardware.summary.array_area_m2)} m² · ${hardware.summary.roof_coverage_pct.toFixed(1)}% roof`,
+                subTerm: undefined as GlossaryKey | undefined,
                 icon: Sun,
                 tone: ICON_TONE.sun,
               },
@@ -141,6 +146,7 @@ export const HardwareWorkspaceView: React.FC<HardwareWorkspaceViewProps> = ({
                 term: 'inverter' as GlossaryKey,
                 metric: `${fmtInt(hardware.summary.ac_kw)} kW AC`,
                 sub: `${hardware.summary.inverter_count} Inverters · DC/AC ${hardware.summary.dc_ac_ratio.toFixed(2)} · 40 MPPT`,
+                subTerm: 'dcAcRatio' as GlossaryKey | undefined,
                 icon: Zap,
                 tone: ICON_TONE.zap,
               },
@@ -150,6 +156,7 @@ export const HardwareWorkspaceView: React.FC<HardwareWorkspaceViewProps> = ({
                 term: 'bess' as GlossaryKey,
                 metric: `${hardware.summary.bess_kwh} kWh / ${hardware.summary.bess_power_kw} kW`,
                 sub: `${hardware.summary.bess_count} Outdoor LFP Cabinets · 29.6°C Max`,
+                subTerm: undefined as GlossaryKey | undefined,
                 icon: BatteryCharging,
                 tone: ICON_TONE.battery,
               },
@@ -159,6 +166,7 @@ export const HardwareWorkspaceView: React.FC<HardwareWorkspaceViewProps> = ({
                 term: 'voltageDrop' as GlossaryKey,
                 metric: `${fmtQty(hardware.summary.conductor_m)} m`,
                 sub: `${hardware.reference_design.pooled_hosts} Armored Underground Feeders · IEC Safe`,
+                subTerm: undefined as GlossaryKey | undefined,
                 icon: Cable,
                 tone: ICON_TONE.cable,
               },
@@ -185,7 +193,10 @@ export const HardwareWorkspaceView: React.FC<HardwareWorkspaceViewProps> = ({
                     <div className="mt-0.5 font-mono tabular-nums text-base font-bold text-[#111C18] dark:text-[#EDF3F0]">
                       {stage.metric}
                     </div>
-                    <div className="mt-1 text-[11px] text-[#64746E] dark:text-[#8DA398]">{stage.sub}</div>
+                    <div className="mt-1 flex items-center text-[11px] text-[#64746E] dark:text-[#8DA398]">
+                      <span>{stage.sub}</span>
+                      {stage.subTerm && <InfoTooltip term={stage.subTerm} size={11} />}
+                    </div>
                   </div>
                   {idx < 3 && (
                     <ArrowRight className="pointer-events-none hidden md:block absolute top-1/2 -right-3 z-10 h-4 w-4 -translate-y-1/2 rounded-full bg-[#F7F9F8] text-[#14532D] dark:bg-[#0A110E] dark:text-[#4ADE80]" />

@@ -233,6 +233,10 @@ input[type="range"].rp-slider-amber::-webkit-slider-thumb {
 }
 
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .no-print {
     display: none !important;
   }

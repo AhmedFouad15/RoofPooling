@@ -1,20 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Upload } from 'lucide-react';
+import { Minus, Plus, Upload, X } from 'lucide-react';
 import { useTheme } from './lib/themeContext';
 import { useAuth } from './lib/authContext';
 import { useGeospatialData } from './hooks/useGeospatialData';
 import { LandingPage } from './components/LandingPage';
-import { AuthScreen } from './components/AuthScreen';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { TopNavBar, type WorkspaceSection } from './components/TopNavBar';
 import { LeftControlPanel, type ScaleItem } from './components/LeftControlPanel';
-import { RightInspectorPanel, type InspectorTabKey } from './components/RightInspectorPanel';
 import { SpatialMap3D, type BasemapMode, type MapColorMode } from './components/SpatialMap3D';
 import { SplitCompareView } from './components/SplitCompareView';
 import { HardwareWorkspaceView } from './components/HardwareWorkspaceView';
 import { AnalysisWorkspaceView } from './components/AnalysisWorkspaceView';
 import { ReportExportView } from './components/ReportExportView';
 import { SolpoolLogo } from './components/SolpoolLogo';
+import { InfoTooltip } from './components/InfoTooltip';
 import {
   computeAnnualDemandPerHome,
   type OnboardingState,
@@ -101,12 +100,9 @@ export function App() {
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('map');
   const { user, profile, updateSavedRole, signOutUser } = useAuth();
 
-  // Independently Collapsible Left & Right Panels (open on desktop, collapsed on narrow screens)
+  // Collapsible Left Planning Panel (open on desktop, collapsed on narrow screens)
   const [leftCollapsed, setLeftCollapsed] = useState<boolean>(
     () => typeof window !== 'undefined' && window.innerWidth < 1024
-  );
-  const [rightCollapsed, setRightCollapsed] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.innerWidth < 1200
   );
 
   // Role & Scenario State
@@ -114,16 +110,13 @@ export function App() {
   const [roleModalOpen, setRoleModalOpen] = useState<boolean>(false);
   const [activeScaleKey, setActiveScaleKey] = useState<string>('al_dyar_compound');
   const [activeStrategy, setActiveStrategy] = useState<OptimizationStrategyKey>('balanced_pareto');
-  const [activeTab, setActiveTab] = useState<InspectorTabKey>('overview');
   const [cameraCounter, setCameraCounter] = useState<number>(0);
 
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  // Map Visual Controls
-  const [basemapMode, setBasemapMode] = useState<BasemapMode>(() =>
-    theme === 'dark' ? 'dark' : 'light'
-  );
+  // Map Visual Controls (Satellite Clarity default)
+  const [basemapMode, setBasemapMode] = useState<BasemapMode>('satellite');
   const [is3DView, setIs3DView] = useState<boolean>(true);
   const [colorMode, setColorMode] = useState<MapColorMode>('network');
   const [showArcs, setShowArcs] = useState<boolean>(true);
@@ -324,9 +317,6 @@ export function App() {
 
   const handlePinBuilding = useCallback((feature: BuildingFeature | null) => {
     setPinnedBuilding(feature);
-    if (feature) {
-      setRightCollapsed(false);
-    }
   }, []);
 
   const handleBuildingClick = useCallback(
@@ -525,7 +515,6 @@ export function App() {
   const handleEnterDemo = () => {
     setActiveScaleKey('al_dyar_compound');
     setActiveSection('map');
-    setActiveTab('overview');
     setShowArcs(true);
     setColorMode('network');
     setIs3DView(true);
@@ -545,49 +534,27 @@ export function App() {
     }
   };
 
-  // Welcome Landing Page + Right-to-Left Sliding Sign-Up Screen
+  // Welcome Landing Page + Left-Sliding Auth Panel over the Same Continuous Background
   if (appView === 'landing' || appView === 'auth') {
-    const authOpen = appView === 'auth';
     return (
-      <div className="relative min-h-screen w-full overflow-hidden bg-[#050A08]">
-        <div
-          aria-hidden={authOpen}
-          className={`min-h-screen w-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-            authOpen
-              ? 'pointer-events-none -translate-x-8 scale-[0.985] opacity-55'
-              : 'translate-x-0 scale-100 opacity-100'
-          }`}
-        >
-          <LandingPage
-            onExplore={handleExploreClick}
-            onViewDemo={handleEnterDemo}
-            onOpenHowItWorks={() => setHowItWorksOpen(true)}
-          />
-        </div>
-
-        <div
-          aria-hidden={!authOpen}
-          className={`fixed inset-0 z-40 overflow-y-auto transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none will-change-transform ${
-            authOpen
-              ? 'translate-x-0 pointer-events-auto shadow-2xl shadow-black/50'
-              : 'translate-x-full pointer-events-none'
-          }`}
-        >
-          <AuthScreen
-            onBack={() => setAppView('landing')}
-            onAuthenticated={(needsOnboarding) => {
-              if (needsOnboarding) {
-                setAppView('onboarding');
-              } else {
-                setActiveSection('map');
-                setAppView('workspace');
-              }
-            }}
-          />
-        </div>
-
+      <>
+        <LandingPage
+          onExplore={handleExploreClick}
+          onViewDemo={handleEnterDemo}
+          onOpenHowItWorks={() => setHowItWorksOpen(true)}
+          authOpen={appView === 'auth'}
+          onCloseAuth={() => setAppView('landing')}
+          onAuthenticated={(needsOnboarding) => {
+            if (needsOnboarding) {
+              setAppView('onboarding');
+            } else {
+              setActiveSection('map');
+              setAppView('workspace');
+            }
+          }}
+        />
         <HowItWorksModal open={howItWorksOpen} onClose={() => setHowItWorksOpen(false)} />
-      </div>
+      </>
     );
   }
 
@@ -718,7 +685,7 @@ export function App() {
               onboardingSummary={onboardingSummary}
             />
 
-            {/* Primary Center Interactive 3D Map */}
+            {/* Primary Full-Width Interactive 3D Map */}
             <div className="relative flex-1 min-w-0 h-full">
               <SpatialMap3D
                 scenarioKey={activeScenario.key}
@@ -755,31 +722,112 @@ export function App() {
                 onBuildingClick={handleBuildingClick}
                 onMapClick={handleMapClick}
               />
-            </div>
 
-            {/* Independently Collapsible Right Building & Analysis Inspector */}
-            <RightInspectorPanel
-              collapsed={rightCollapsed}
-              onToggleCollapse={() => setRightCollapsed((c) => !c)}
-              scenario={activeScenario}
-              metadata={scenariosData.metadata}
-              analyticsData={analyticsData}
-              role2Summary={role2Summary}
-              role2Hardware={role2Hardware}
-              activeTab={activeTab}
-              onChangeTab={setActiveTab}
-              activeRole={activeRole}
-              pinnedBuilding={pinnedBuilding}
-              onClearPinnedBuilding={() => setPinnedBuilding(null)}
-              canEditPool={canEditPool}
-              isPinnedInPool={isPinnedInPool}
-              onTogglePinnedInPool={handleTogglePinnedInPool}
-              onboardingState={onboardingState}
-              onChangeOnboardingState={setOnboardingState}
-              availableSolarKwh={availableSolarKwh}
-              availableSolarSourceLabel={availableSolarSourceLabel}
-              maxProperties={maxProperties}
-            />
+              {/* Compact Dismissible Selected Building Card (only shown when a building is clicked) */}
+              {pinnedBuilding && (
+                <section className="no-print absolute bottom-8 left-3 z-20 w-[300px] max-w-[calc(100%-24px)] rounded-xl border border-[#CFE0D5] bg-white/96 p-3.5 shadow-xl backdrop-blur-sm dark:border-[#1F4A33] dark:bg-[#101A16]/96">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[10.5px] font-medium text-[#14532D] dark:text-[#4ADE80]">
+                        Selected Building
+                      </div>
+                      <h2 className="font-display text-sm font-bold text-[#111C18] dark:text-[#EDF3F0]">
+                        Building #{pinnedBuilding.properties.id}
+                      </h2>
+                      {pinnedBuilding.properties.gba_id && (
+                        <div className="font-mono text-[10px] text-[#64746E] dark:text-[#8DA398]">
+                          GBA {pinnedBuilding.properties.gba_id}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPinnedBuilding(null)}
+                      aria-label="Dismiss selected building"
+                      className="rounded-md p-1 text-[#64746E] hover:bg-[#F1F5F3] hover:text-[#111C18] cursor-pointer dark:text-[#9EB3A9] dark:hover:bg-[#182620] dark:hover:text-[#EDF3F0]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 border-y border-[#E6ECE9] py-2 dark:border-[#1F3029]">
+                    <div>
+                      <div className="text-[10px] text-[#64746E] dark:text-[#8DA398] flex items-center">
+                        <span>Solar Score</span>
+                        <InfoTooltip term="solarScore" size={11} />
+                      </div>
+                      <div className="font-mono tabular-nums text-sm font-bold text-[#14532D] dark:text-[#4ADE80]">
+                        {pinnedBuilding.properties.solar_score}
+                        <span className="text-[11px] font-normal text-[#64746E] dark:text-[#8DA398]"> / 100</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#64746E] dark:text-[#8DA398] flex items-center">
+                        <span>Solar Potential</span>
+                        <InfoTooltip term="kwp" size={11} />
+                      </div>
+                      <div className="font-mono tabular-nums text-xs font-bold text-[#111C18] dark:text-[#EDF3F0]">
+                        {pinnedBuilding.properties.kwp_potential} kWp
+                      </div>
+                      <div className="font-mono tabular-nums text-[10px] text-[#52645D] dark:text-[#9EB3A9]">
+                        {Number(pinnedBuilding.properties.annual_kwh_potential).toLocaleString()} kWh/yr
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-2 space-y-1 text-[11px]">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#64746E] dark:text-[#8DA398]">Usable Roof</span>
+                      <span className="font-mono tabular-nums font-medium text-[#111C18] dark:text-[#EDF3F0]">
+                        {pinnedBuilding.properties.usable_m2} m² of {pinnedBuilding.properties.area_m2} m²
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#64746E] dark:text-[#8DA398]">Building Height</span>
+                      <span className="font-mono tabular-nums text-[#111C18] dark:text-[#EDF3F0]">
+                        {pinnedBuilding.properties.height_m} m
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#64746E] dark:text-[#8DA398]">Annual Shading</span>
+                      <span className="font-mono tabular-nums text-[#92400E] dark:text-[#FBBF24]">
+                        {pinnedBuilding.properties.shading_loss_pct}%
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#64746E] dark:text-[#8DA398]">Yearly Power Use</span>
+                      <span className="font-mono tabular-nums text-[#111C18] dark:text-[#EDF3F0]">
+                        {Number(pinnedBuilding.properties.est_demand_kwh).toLocaleString()} kWh/yr
+                      </span>
+                    </div>
+                  </div>
+
+                  {canEditPool && (
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePinnedInPool(pinnedBuilding)}
+                      className={`mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold cursor-pointer ${
+                        isPinnedInPool
+                          ? 'border border-[#D8E2DC] bg-white text-[#1E2925] hover:text-[#DC2626] dark:border-[#293E35] dark:bg-[#15221C] dark:text-[#DCE8E2] dark:hover:text-[#F87171]'
+                          : 'bg-[#14532D] text-white hover:bg-[#166534] dark:bg-[#22C55E] dark:text-[#04140A] dark:hover:bg-[#4ADE80]'
+                      }`}
+                    >
+                      {isPinnedInPool ? (
+                        <>
+                          <Minus className="h-3.5 w-3.5" />
+                          <span>Remove from Custom Pool</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Add Building to Pool</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </section>
+              )}
+            </div>
           </>
         )}
 

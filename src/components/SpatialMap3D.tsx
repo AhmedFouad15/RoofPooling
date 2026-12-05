@@ -41,6 +41,7 @@ const LIGHT_STYLE: maplibregl.StyleSpecification = {
         'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
+      maxzoom: 16,
       attribution: '&copy; Esri, HERE, Garmin, OpenStreetMap',
     },
     esriLightLabels: {
@@ -49,6 +50,7 @@ const LIGHT_STYLE: maplibregl.StyleSpecification = {
         'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
+      maxzoom: 16,
     },
   },
   layers: [
@@ -66,6 +68,7 @@ const DARK_STYLE: maplibregl.StyleSpecification = {
         'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
+      maxzoom: 16,
       attribution: '&copy; Esri, HERE, Garmin, OpenStreetMap',
     },
     esriDarkLabels: {
@@ -74,6 +77,7 @@ const DARK_STYLE: maplibregl.StyleSpecification = {
         'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
+      maxzoom: 16,
     },
   },
   layers: [
@@ -88,13 +92,24 @@ const ESRI_SAT_STYLE: maplibregl.StyleSpecification = {
     esri: {
       type: 'raster',
       tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        'https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      attribution: '&copy; Esri World Imagery',
+      maxzoom: 18,
+      attribution: '&copy; Esri World Imagery Clarity',
     },
   },
-  layers: [{ id: 'esri-sat', type: 'raster', source: 'esri' }],
+  layers: [
+    {
+      id: 'esri-sat',
+      type: 'raster',
+      source: 'esri',
+      paint: {
+        'raster-contrast': 0.08,
+        'raster-saturation': 0.06,
+      },
+    },
+  ],
 };
 
 function getStyleForMode(mode: BasemapMode): maplibregl.StyleSpecification {
@@ -166,6 +181,7 @@ interface SpatialMap3DProps {
   onMapClick?: (lngLat: [number, number]) => void;
   showToolbar?: boolean;
   showLegend?: boolean;
+  showNavControl?: boolean;
   compact?: boolean;
   // Optional camera sync for Split View
   externalCamera?: { lon: number; lat: number; zoom: number; pitch: number; bearing: number } | null;
@@ -215,6 +231,7 @@ export const SpatialMap3D: React.FC<SpatialMap3DProps> = ({
   onMapClick,
   showToolbar = true,
   showLegend = true,
+  showNavControl = true,
   compact = false,
   externalCamera = null,
   onCameraMoveEnd,
@@ -251,6 +268,7 @@ export const SpatialMap3D: React.FC<SpatialMap3DProps> = ({
       style: getStyleForMode(basemapMode),
       center: [camera.lon, camera.lat],
       zoom: camera.zoom,
+      maxZoom: 19.5,
       pitch: is3DView ? camera.pitch : 0,
       bearing: camera.bearing,
       antialias: true,
@@ -259,7 +277,9 @@ export const SpatialMap3D: React.FC<SpatialMap3DProps> = ({
 
     const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
     map.addControl(overlay as unknown as maplibregl.IControl);
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
+    if (showNavControl) {
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
+    }
 
     map.on('style.load', () => {
       setStyleRevision((r) => r + 1);
